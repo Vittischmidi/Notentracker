@@ -1,0 +1,170 @@
+export type Category = { id: string; name: string; color: string };
+export type Lesson = {
+  id: string; categoryId: string; title: string; weekday: number;
+  start: string; end: string; teacher: string; room: string; notes: string;
+};
+export type Appointment = {
+  id: string; categoryId: string; title: string; date: string;
+  start: string; end: string; teacher: string; room: string; notes: string;
+  kind: 'exam' | 'event';
+};
+export type PlannerData = {
+  version: 1;
+  categories: Category[];
+  lessons: Lesson[];
+  appointments: Appointment[];
+  cancellations: { lessonId: string; date: string }[];
+  className: string;
+};
+export type Occurrence = {
+  key: string; id: string; title: string; date: string; categoryId: string;
+  start: string; end: string; teacher: string; room: string; notes: string;
+  kind: 'lesson' | 'event' | 'exam'; cancelled: boolean;
+};
+export const STORAGE_KEY = 'notentracker.planner.v1';
+export const weekdays = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+export const palette = ['#32725c', '#496db0', '#9064a6', '#ad6538', '#a24766', '#427a86', '#7c793a', '#686b80'];
+export function initialData(): PlannerData {
+  return {
+    version: 1,
+    categories: ['Mathematik', 'Deutsch', 'Englisch', 'Natur und Technik', 'Sport'].map((name, i) => ({
+      id: 'subject-' + i, name, color: palette[i],
+    })),
+    lessons: [], appointments: [], cancellations: [], className: '',
+  };
+}
+export function dateKey(date: Date): string {
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+}
+export function parseDate(key: string): Date {
+  const [year, month, day] = key.split('-').map(Number);
+  return new Date(year, month - 1, day, 12);
+}
+export function moveDate(key: string, amount: number): string {
+  const date = parseDate(key);
+  date.setDate(date.getDate() + amount);
+  return dateKey(date);
+}
+export function weekStart(key: string): string {
+  const weekday = (parseDate(key).getDay() + 6) % 7;
+  return moveDate(key, -weekday);
+}
+export function monthDays(key: string): string[] {
+  const date = parseDate(key);
+  date.setDate(1);
+  const first = weekStart(dateKey(date));
+  return Array.from({ length: 42 }, (_, i) => moveDate(first, i));
+}
+export function moveMonth(key: string, amount: number): string {
+  const date = parseDate(key);
+  const day = date.getDate();
+  date.setDate(1);
+  date.setMonth(date.getMonth() + amount);
+  const last = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+  date.setDate(Math.min(day, last));
+  return dateKey(date);
+}
+export function minutes(time: string): number {
+  const [hours, mins] = time.split(':').map(Number);
+  return hours * 60 + mins;
+}
+export function clock(total: number): string {
+  return String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
+}
+export function occursOn(data: PlannerData, date: string): Occurrence[] {
+  const day = (parseDate(date).getDay() + 6) % 7 + 1;
+  const lessons: Occurrence[] = data.lessons.filter(l => l.weekday === day).map(l => ({
+    ...l, date, key: l.id + ':' + date, kind: 'lesson',
+    cancelled: data.cancellations.some(c => c.lessonId === l.id && c.date === date),
+  }));
+  const events: Occurrence[] = data.appointments.filter(a => a.date === date).map(a => ({
+    ...a, key: a.id, cancelled: false,
+  }));
+  return [...lessons, ...events].sort((a, b) => a.start.localeCompare(b.start) || a.title.localeCompare(b.title));
+}
+export function layoutEvents(events: Occurrence[]): { event: Occurrence; column: number; columns: number }[] {
+  // Simultaneous entries share the available width, including chains of overlaps.
+  const sorted = [...events].sort((a, b) => minutes(a.start) - minutes(b.start) || minutes(b.end) - minutes(a.end));
+  const result: { event: Occurrence; column: number; columns: number }[] = [];
+  let group: typeof result = [];
+  let ends: number[] = [];
+  let groupEnd = -1;
+  const flush = () => {
+    group.forEach(item => { item.columns = ends.length; });
+    result.push(...group);
+    group = []; ends = [];
+  };
+  for (const event of sorted) {
+    const start = minutes(event.start);
+    const end = minutes(event.end);
+    if (start >= groupEnd && group.length) flush();
+    let column = ends.findIndex(value => value <= start);
+    if (column === -1) column = ends.length;
+    ends[column] = end;
+    groupEnd = Math.max(group.length ? groupEnd : -1, end);
+    group.push({ event, column, columns: 1 });
+  }
+  flush();
+  return result;
+}
+export function validDate(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    && value >= '1900-01-01' && value <= '2200-12-31' && dateKey(parseDate(value)) === value;
+}
+function validText(value: unknown, limit: number, required = false): value is string {
+  return typeof value === 'string' && value.length <= limit && (!required || value.trim().length > 0);
+}
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+function validTime(value: unknown): value is string {
+  return typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+export function validateData(value: unknown): PlannerData {
+  const fail = () => { throw new Error('Die Datei enthält ungültige Planerdaten. Deine bisherigen Daten bleiben erhalten.'); };
+  if (!record(value) || value.version !== 1) return fail();
+  if (!Array.isArray(value.categories) || !Array.isArray(value.lessons)
+    || !Array.isArray(value.appointments) || !Array.isArray(value.cancellations)) return fail();
+  if (value.categories.length < 1 || value.categories.length > 100
+    || value.lessons.length > 500 || value.appointments.length > 5000 || value.cancellations.length > 10000) return fail();
+  const categoryIds = new Set<string>();
+  for (const category of value.categories) {
+    if (!record(category) || !validText(category.id, 80, true) || categoryIds.has(category.id)
+      || !validText(category.name, 60, true) || typeof category.color !== 'string'
+      || !/^#[0-9a-f]{6}$/i.test(category.color)) return fail();
+    categoryIds.add(category.id);
+  }
+  const ids = new Set<string>();
+  for (const entry of [...value.lessons, ...value.appointments]) {
+    if (!record(entry) || !validText(entry.id, 80, true) || ids.has(entry.id)
+      || !validText(entry.title, 100, true) || !validText(entry.categoryId, 80, true)
+      || !categoryIds.has(entry.categoryId) || !validTime(entry.start) || !validTime(entry.end)
+      || entry.end <= entry.start || !validText(entry.room, 80) || !validText(entry.teacher, 80)
+      || !validText(entry.notes, 2000)) return fail();
+    ids.add(entry.id);
+  }
+  for (const lesson of value.lessons) {
+    if (!record(lesson) || !Number.isInteger(lesson.weekday) || Number(lesson.weekday) < 1 || Number(lesson.weekday) > 5) return fail();
+  }
+  for (const entry of value.appointments) {
+    if (!record(entry) || !validDate(entry.date) || !['exam', 'event'].includes(String(entry.kind))) return fail();
+  }
+  const lessonIds = new Set(value.lessons.map(l => l.id));
+  const cancelled = new Set<string>();
+  for (const item of value.cancellations) {
+    if (!record(item) || typeof item.lessonId !== 'string' || !lessonIds.has(item.lessonId) || !validDate(item.date)) return fail();
+    const key = item.lessonId + ':' + item.date;
+    if (cancelled.has(key)) return fail();
+    cancelled.add(key);
+  }
+  if (!validText(value.className, 60)) return fail();
+  return value as PlannerData;
+}
+export function exportData(data: PlannerData): void {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url; link.download = 'notentracker-' + dateKey(new Date()) + '.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
