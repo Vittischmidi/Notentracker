@@ -2,22 +2,23 @@
 import { useState, type FormEvent } from 'react';
 import { Modal } from './ui';
 import { dateKey, weekdays, type Appointment, type Lesson, type Occurrence, type PlannerData } from '../lib/planner';
-export type EditorRequest = { kind: 'lesson' | 'exam' | 'event'; date: string; weekday: number; existing?: Occurrence };
+export type EditorRequest = { kind: 'lesson' | 'exam' | 'event'; date: string; weekday: number; existing?: Occurrence; copy?: Occurrence };
 export function Editor({ request, data, onSave, close, storageError }: {
   request: EditorRequest; data: PlannerData; onSave: (next: PlannerData) => boolean; close: () => void; storageError: string;
 }) {
   const original = request.existing;
+  const source = original || request.copy;
   const lesson = data.lessons.find(l => l.id === original?.id);
   const [kind, setKind] = useState(request.kind);
-  const [categoryId, setCategory] = useState(original?.categoryId || data.categories[0].id);
-  const [title, setTitle] = useState(original?.title || '');
+  const [categoryId, setCategory] = useState(source?.categoryId || data.categories[0].id);
+  const [title, setTitle] = useState(source?.title || '');
   const [weekday, setWeekday] = useState(lesson?.weekday || Math.min(5, request.weekday));
   const [date, setDate] = useState(request.date || dateKey(new Date()));
-  const [start, setStart] = useState(original?.start || '08:00');
-  const [end, setEnd] = useState(original?.end || '08:45');
-  const [teacher, setTeacher] = useState(original?.teacher || '');
-  const [room, setRoom] = useState(original?.room || '');
-  const [notes, setNotes] = useState(original?.notes || '');
+  const [start, setStart] = useState(source?.start || '08:00');
+  const [end, setEnd] = useState(source?.end || '08:45');
+  const [teacher, setTeacher] = useState(source?.teacher || '');
+  const [room, setRoom] = useState(source?.room || '');
+  const [notes, setNotes] = useState(source?.notes || '');
   const [error, setError] = useState('');
   const [deleting, setDeleting] = useState(false);
   function submit(event: FormEvent) {
@@ -46,6 +47,7 @@ export function Editor({ request, data, onSave, close, storageError }: {
   }
   return <Modal title={original ? 'Eintrag bearbeiten' : kind === 'lesson' ? 'Neue Lektion' : 'Neuer Termin'} close={close}>
     <form onSubmit={submit} className="entry-form">
+      {request.copy && <p className="hint">Die Angaben sind übernommen. Passe Tag und Zeit an, bevor du den neuen Eintrag speicherst.</p>}
       {kind !== 'lesson' && <div className="segmented"><button type="button" aria-pressed={kind === 'event'} onClick={() => setKind('event')}>Termin</button><button type="button" aria-pressed={kind === 'exam'} onClick={() => setKind('exam')}>Prüfung</button></div>}
       {kind === 'lesson' && <p className="hint">Diese Lektion wiederholt sich jede Woche. Änderungen gelten für den gesamten Wochenplan.</p>}
       <label>Bezeichnung<input autoFocus maxLength={100} required value={title} onChange={e => setTitle(e.target.value)} placeholder={kind === 'lesson' ? 'z. B. Mathematik' : 'z. B. Prüfung Bruchrechnen'} /></label>

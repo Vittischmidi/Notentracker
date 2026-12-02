@@ -55,6 +55,7 @@ export default function PlannerApp() {
   function changePage(next: Page) {
     setPage(next);
     document.querySelector('.main-scroll')?.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0 });
   }
   if (!ready || !now) return <div className="boot"><span className="brand-mark">N</span><p>Dein Plan wird geladen …</p></div>;
   const today = dateKey(now);
@@ -92,6 +93,7 @@ export default function PlannerApp() {
       {selectedDetail.notes && <div className="notes"><h4>Notizen</h4><p>{selectedDetail.notes}</p></div>}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="detail-actions"><button className="primary" onClick={() => setEditor({ kind: selectedDetail.kind, date: selectedDetail.date, weekday: (parseDate(selectedDetail.date).getDay() + 6) % 7 + 1, existing: selectedDetail })}><Icon name="edit" size={17} />{selectedDetail.kind === 'lesson' ? 'Wochenlektion bearbeiten' : 'Bearbeiten'}</button>
+        <button onClick={() => setEditor({ kind: selectedDetail.kind, date: selectedDetail.date, weekday: (parseDate(selectedDetail.date).getDay() + 6) % 7 + 1, copy: selectedDetail })}><Icon name="plus" size={17} />Als neuen Eintrag übernehmen</button>
         {selectedDetail.kind === 'lesson' && <button onClick={() => {
           const cancellations = selectedDetail.cancelled ? data.cancellations.filter(c => c.lessonId !== selectedDetail.id || c.date !== selectedDetail.date) : [...data.cancellations, { lessonId: selectedDetail.id, date: selectedDetail.date }];
           persist({ ...data, cancellations });

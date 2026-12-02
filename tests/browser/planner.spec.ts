@@ -105,6 +105,7 @@ for (const width of [320, 390, 820, 1366]) {
     for (const name of ['Home', 'Stundenplan', 'Kalender', 'Einstellungen']) {
       await navigate(page, name);
       await page.waitForTimeout(250);
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       if (width <= 700) {
         await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -134,4 +135,22 @@ test('storage failure keeps the entered lesson and displays an error', async ({ 
   await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Gerätespeicher ist voll');
   await expect(page.getByLabel('Bezeichnung')).toHaveValue('Bleibt erhalten');
+});
+
+test('copying a lesson preserves the original and creates a new weekday', async ({ page }) => {
+  const data = initialData();
+  data.lessons.push({ id: 'original', categoryId: 'subject-0', title: 'Mathematik', weekday: 2, start: '10:00', end: '10:45', teacher: 'Frau Muster', room: 'B204', notes: 'Buch' });
+  await page.addInitScript(({ key, data }) => localStorage.setItem(key, JSON.stringify(data)), { key: STORAGE_KEY, data });
+  await page.goto('/');
+  await navigate(page, 'Stundenplan');
+  await page.getByRole('button', { name: 'Mathematik, 10:00 bis 10:45', exact: true }).click();
+  await page.getByRole('button', { name: 'Als neuen Eintrag übernehmen' }).click();
+  await expect(page.getByLabel('Lehrperson')).toHaveValue('Frau Muster');
+  await page.getByLabel('Wochentag').selectOption('4');
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+  const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!), STORAGE_KEY);
+  expect(saved.lessons).toHaveLength(2);
+  expect(saved.lessons[0]).toEqual(data.lessons[0]);
+  expect(saved.lessons[1].weekday).toBe(4);
+  expect(saved.lessons[1].id).not.toBe('original');
 });

@@ -11,6 +11,8 @@ Ein persönlicher Schulplaner mit Home, Kalender und Stundenplan. Die Oberfläch
 
 Die mobile Wochenansicht zeigt einen ausgewählten Tag mit einer Tagesauswahl darüber. Die Navigation bleibt unten sichtbar. Auf grösseren Bildschirmen erscheinen die Tage nebeneinander. Der rote Zeitzeiger markiert die aktuelle Uhrzeit ausschliesslich am heutigen Tag und aktualisiert sich alle 15 Sekunden. Der Zeitbereich wächst bei frühen oder späten Terminen mit.
 
+**Als neuen Eintrag übernehmen** kopiert die Angaben einer Lektion oder eines Termins in ein neues Formular. Nur noch Tag und Zeit anpassen und speichern. Der ursprüngliche Eintrag bleibt erhalten. Beim Wechsel über die Navigation beginnt die neue Ansicht wieder oben. Kleine Übergänge und Rückmeldungen beim Drücken erleichtern die Orientierung; die Einstellung für reduzierte Bewegung wird berücksichtigt.
+
 ## Umfang und Grenzen
 
 Die App speichert auf diesem Gerät in diesem Browser (`localStorage`). Sie benötigt kein Konto und überträgt die Planerdaten nicht an Supabase. Andere Browser, Geräte oder Websiteadressen haben jeweils einen eigenen Speicher. Gelöschte Browserdaten löschen auch den Plan; deshalb regelmässig eine Sicherung exportieren. Eine JSON Sicherung enthält die eingegebenen Informationen im Klartext.

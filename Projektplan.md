@@ -1,6 +1,6 @@
 # Notentracker: Projektstand
 
-Stand: 1. Dezember 2026. Massgeblich ist der zuletzt vereinbarte Umfang: Home, Kalender und Stundenplan funktionieren zunächst ohne Konto. Der Notenrechner folgt später.
+Stand: 2. Dezember 2026. Massgeblich ist der zuletzt vereinbarte Umfang: Home, Kalender und Stundenplan funktionieren zunächst ohne Konto. Der Notenrechner folgt später.
 
 ## Umgesetzt
 
