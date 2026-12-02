@@ -6,7 +6,7 @@ Mobiler Schulplaner mit Stundenplan, Prüfungen, Notenverlauf und Notenrechner.
 
 ## Stundenplan
 
-Zwischen **Tag** und **Woche** wechseln. Kompakte Lektionen ersetzen das lange Stundenraster. Montag bis Freitag, jede Woche gleich. Auf dem Handy bleibt die Navigation unten sichtbar. Der rote Punkt markiert die aktuelle Position innerhalb einer Lektion; in Pausen erscheint eine Zeitmarkierung zwischen den Einträgen.
+Zwischen **Tag** und **Woche** wechseln. Montag bis Freitag, jede Woche gleich. Die Zeitleiste umfasst die eingetragenen Unterrichtszeiten; Balkenhöhen und Abstände entsprechen den Minuten. 5 Minuten sind ein Neuntel eines 45-Minuten-Balkens. In der Wochenansicht haben die Tage denselben Zeitbereich. Kurze Einträge unter 25 Minuten erhalten zusätzlich einen gut antippbaren Detailzugriff unter der Zeitleiste. Auf dem Handy bleibt die Navigation unten sichtbar. Der rote Zeiger markiert die aktuelle Zeit am linken Rand des heutigen Tages, ohne Lektionstexte zu überdecken.
 
 Beim Hinzufügen ein Fach auswählen. Ein eigener Titel ist optional. **Andere** legt ein neues Fach mit automatisch zugeteilter Farbe an. Startzeiten sind in Fünfminutenschritten auswählbar. Die Anzahl Lektionen berechnet das Ende automatisch: standardmässig 45, 90, 135 Minuten usw. Eigene Dauer ist ebenfalls möglich. Einträge über Mitternacht werden nicht gespeichert. Lehrperson, Zimmer und Notizen bleiben optional.
 
@@ -14,13 +14,17 @@ Beim Hinzufügen ein Fach auswählen. Ein eigener Titel ist optional. **Andere**
 
 ## Kalender und Home
 
-Der Kalender enthält **nur Prüfungen**, mit Tag-, Wochen- und Monatsansicht. Lektionen stehen ausschliesslich im Stundenplan und auf Home. Auf dem Handy zeigt die Kalenderwochenansicht einen auswählbaren einzelnen Tag, während die Stundenplanwochenansicht alle fünf Wochentage als kompakte Gruppen zeigt.
+Der Kalender enthält **nur Prüfungen**, mit Tag-, Wochen- und Monatsansicht. Beim Erfassen zuerst ein Datum und dann eine vorhandene Lektion wählen. **Andere** erlaubt eigene Angaben. Verknüpfte Prüfungen übernehmen Zeit, Fach, Lehrperson und Zimmer aus der Wochenlektion und ersetzen deren Darstellung an genau diesem Datum auf Home und im Stundenplan. Pro Lektion und Datum ist eine Prüfung möglich. Der Kalender enthält keine zusätzliche normale Lektion. Über die Lektionsdetails lässt sich direkt eine Prüfung anlegen.
 
-Home zeigt Uhrzeit, Datum, den nächsten laufenden oder kommenden Eintrag mit Raum und Lehrperson, den heutigen Plan, Kennzahlen und eine Notenübersicht. Alte allgemeine Termine bleiben gespeichert und erscheinen weiterhin auf Home, wenn sie zeitlich relevant sind. Neue Einträge im Kalender sind Prüfungen.
+Änderungen der Wochenlektion aktualisieren ihre verknüpften Prüfungen. Beim Löschen oder Wechsel des Wochentags bleiben Prüfungen am bisherigen Datum und mit den bisherigen Angaben als eigenständige Einträge erhalten. Ein datumsbezogener Ausfall gilt auch für die verknüpfte Prüfung und lässt sich über die Details zurücknehmen. Beim Ändern des Prüfungsdatums wird die Verknüpfung zurückgesetzt und kann neu gewählt werden.
+
+Auf dem Handy zeigt die Kalenderwochenansicht einen auswählbaren einzelnen Tag, während die Stundenplanwochenansicht alle fünf Wochentage als kompakte Gruppen zeigt.
+
+Home zeigt Uhrzeit, Datum, den nächsten laufenden oder kommenden Eintrag mit Raum und Lehrperson, Kennzahlen und eine Notenübersicht. **Ab jetzt anstehend** enthält nur laufende und kommende Einträge des heutigen Tages: Abgelaufene und ausgefallene Einträge erscheinen dort nicht. Die Liste aktualisiert sich alle 15 Sekunden. Alte allgemeine Termine bleiben gespeichert und erscheinen weiterhin auf Home, wenn sie zeitlich relevant sind. Neue Einträge im Kalender sind Prüfungen.
 
 ## Noten
 
-Unter **Noten → Meine Noten** Fach wählen und Prüfungsnoten erfassen. Schweizer Skala 1 bis 6, Datum, Titel, Gewicht und Notizen. Direkte Note oder Standardumrechnung aus Punkten: `1 + 5 × Punkte / Maximum`. Die errechnete Note wird ungerundet gespeichert; die Punkte und der verwendete Schlüssel stehen bei einer Punkteingabe in den Notizen.
+Unter **Noten → Meine Noten** stehen oben alle Fachschnitte und darunter die Verläufe aller Fächer. Ein Fach oder Diagramm antippen, um die einzelnen Prüfungsnoten und Notizen zu öffnen, zu bearbeiten oder weitere Noten hinzuzufügen. Ein Fachwechsel über ein Auswahlmenü ist zum Vergleichen nicht nötig. Schweizer Skala 1 bis 6, Datum, Titel, Gewicht und Notizen. Direkte Note oder Standardumrechnung aus Punkten: `1 + 5 × Punkte / Maximum`. Die errechnete Note wird ungerundet gespeichert; die Punkte und der verwendete Schlüssel stehen bei einer Punkteingabe in den Notizen.
 
 Der Verlauf zeigt Einzelnoten als Punkte, den fortlaufenden gewichteten Durchschnitt als Linie und das persönliche Notenziel gestrichelt. Die Einträge sind nach Datum sortiert; Prüfungen am selben Tag behalten ihre Erfassungsreihenfolge. Fachschnitte werden getrennt berechnet. Noten können bearbeitet und nach Bestätigung gelöscht werden.
 

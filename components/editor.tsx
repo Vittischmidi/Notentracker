@@ -1,8 +1,8 @@
 'use client';
 import { useState, type FormEvent } from 'react';
 import { Modal } from './ui';
-import { clock, minutes, palette, dateKey, weekdays, type Appointment, type Lesson, type Occurrence, type PlannerData } from '../lib/planner';
-export type EditorRequest = { kind: 'lesson' | 'exam' | 'event'; date: string; weekday: number; existing?: Occurrence; copy?: Occurrence };
+import { clock, minutes, palette, dateKey, parseDate, weekdays, lessonFields, updateLesson, type Appointment, type Lesson, type Occurrence, type PlannerData } from '../lib/planner';
+export type EditorRequest = { kind: 'lesson' | 'exam' | 'event'; date: string; weekday: number; existing?: Occurrence; copy?: Occurrence; lessonId?: string };
 export function Editor({ request, data, onSave, close, storageError }: {
   request: EditorRequest; data: PlannerData; onSave: (next: PlannerData) => boolean; close: () => void; storageError: string;
 }) {
@@ -15,6 +15,15 @@ export function Editor({ request, data, onSave, close, storageError }: {
   const [title, setTitle] = useState(source?.title || '');
   const [weekday, setWeekday] = useState(lesson?.weekday || Math.min(5, request.weekday));
   const [date, setDate] = useState(request.date || dateKey(new Date()));
+  const [lessonId, setLessonId] = useState(request.lessonId || original?.lessonId || '');
+  const linkedLesson = kind === 'exam' ? data.lessons.find(l => l.id === lessonId && l.weekday === (parseDate(date).getDay() + 6) % 7 + 1) : undefined;
+  const availableLessons = data.lessons.filter(l => l.weekday === (parseDate(date).getDay() + 6) % 7 + 1).sort((a, b) => a.start.localeCompare(b.start));
+  function chooseLesson(id: string) {
+    const selected = data.lessons.find(l => l.id === id);
+    setLessonId(id);
+    if (selected) { setCategory(selected.categoryId); setStart(selected.start); setEnd(selected.end); setTeacher(selected.teacher); setRoom(selected.room); }
+    setError('');
+  }
   const [start, setStart] = useState(source?.start || '08:00');
   const [end, setEnd] = useState(source?.end || '08:45');
   const unit = data.preferences.lessonMinutes;
@@ -28,11 +37,12 @@ export function Editor({ request, data, onSave, close, storageError }: {
   const [deleting, setDeleting] = useState(false);
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (finish <= start || minutes(finish) >= 1440) { setError('Die Lektion muss am selben Tag enden und das Ende nach dem Beginn liegen.'); return; }
+    if (!linkedLesson && (finish <= start || minutes(finish) >= 1440)) { setError('Der Eintrag muss am selben Tag enden und das Ende nach dem Beginn liegen.'); return; }
+    if (linkedLesson && data.appointments.some(a => a.id !== original?.id && a.date === date && a.lessonId === linkedLesson.id)) { setError('Diese Lektion hat bereits eine Prüfung. Öffne sie zum Bearbeiten oder wähle eine andere Lektion.'); return; }
     const newName = categoryName.trim();
-    if (categoryId === 'other' && !newName) { setError('Bitte gib den Namen des neuen Fachs ein.'); return; }
+    if (!linkedLesson && categoryId === 'other' && !newName) { setError('Bitte gib den Namen des neuen Fachs ein.'); return; }
     const duplicateCategory = data.categories.find(c => c.name.toLocaleLowerCase() === newName.toLocaleLowerCase());
-    const category = categoryId !== 'other' ? data.categories.find(c => c.id === categoryId)!
+    const category = linkedLesson ? data.categories.find(c => c.id === linkedLesson.categoryId)! : categoryId !== 'other' ? data.categories.find(c => c.id === categoryId)!
       : duplicateCategory || { id: crypto.randomUUID(), name: newName, color: palette[data.categories.length % palette.length] };
     const resolvedTitle = title.trim() || category.name + (kind === 'exam' ? ' Prüfung' : '');
     const categories = data.categories.some(c => c.id === category.id) ? data.categories : [...data.categories, category];
@@ -40,11 +50,9 @@ export function Editor({ request, data, onSave, close, storageError }: {
     let next: PlannerData;
     if (kind === 'lesson') {
       const value: Lesson = { ...common, weekday };
-      next = { ...data, lessons: [...data.lessons.filter(l => l.id !== value.id), value] };
-      // Moving the weekly lesson invalidates cancellations on its former weekday.
-      if (lesson && lesson.weekday !== weekday) next.cancellations = data.cancellations.filter(c => c.lessonId !== value.id);
+      next = updateLesson(data, value.id, value);
     } else {
-      const value: Appointment = { ...common, kind, date };
+      const value: Appointment = { ...common, kind, date, ...(linkedLesson ? { ...lessonFields(linkedLesson), lessonId: linkedLesson.id } : {}) };
       next = { ...data, appointments: [...data.appointments.filter(a => a.id !== value.id), value] };
     }
     if (onSave({ ...next, categories })) close();
@@ -52,7 +60,7 @@ export function Editor({ request, data, onSave, close, storageError }: {
   function remove() {
     if (!original) return;
     const next = kind === 'lesson'
-      ? { ...data, lessons: data.lessons.filter(l => l.id !== original.id), cancellations: data.cancellations.filter(c => c.lessonId !== original.id) }
+      ? updateLesson(data, original.id)
       : { ...data, appointments: data.appointments.filter(a => a.id !== original.id) };
     if (onSave(next)) close();
   }
@@ -61,15 +69,25 @@ export function Editor({ request, data, onSave, close, storageError }: {
       {request.copy && <p className="hint">Die Angaben sind übernommen. Passe Tag und Zeit an, bevor du den neuen Eintrag speicherst.</p>}
       {source?.kind === 'event' && <div className="segmented"><button type="button" aria-pressed={kind === 'event'} onClick={() => setKind('event')}>Termin</button><button type="button" aria-pressed={kind === 'exam'} onClick={() => setKind('exam')}>Prüfung</button></div>}
       {kind === 'lesson' && <p className="hint">Diese Lektion wiederholt sich jede Woche. Änderungen gelten für den gesamten Wochenplan.</p>}
-      <label>Fach oder Kategorie<select autoFocus value={categoryId} onChange={e => { setCategory(e.target.value); if (kind === 'lesson') setTitle(''); }}>{data.categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}<option value="other">Andere …</option></select></label>
+      {kind !== 'lesson' && <label>Datum<input autoFocus type="date" min="1900-01-01" max="2200-12-31" required value={date} onChange={e => { setDate(e.target.value); setLessonId(''); setError(''); }} /></label>}
+      {kind === 'exam' && <label>Mit Lektion verknüpfen<select value={lessonId} onChange={e => chooseLesson(e.target.value)}><option value="">Andere · eigene Zeit und Angaben</option>{availableLessons.map(l => {
+        const occupied = data.appointments.some(a => a.id !== original?.id && a.date === date && a.lessonId === l.id);
+        const cancelled = data.cancellations.some(c => c.lessonId === l.id && c.date === date);
+        return <option key={l.id} value={l.id} disabled={occupied}>{l.start}–{l.end} · {l.title}{occupied ? ' · Prüfung vorhanden' : cancelled ? ' · ausgefallen' : ''}</option>;
+      })}</select><small className="hint">{availableLessons.length ? 'Übernimmt die Angaben der Lektion und zeigt an diesem Datum nur die Prüfung.' : 'An diesem Tag gibt es keine Wochenlektion. Trage die Angaben selbst ein.'}</small></label>}
+      {linkedLesson ? <div className="linked-lesson-preview" style={{ borderColor: data.categories.find(c => c.id === linkedLesson.categoryId)?.color }}><strong>{linkedLesson.title}</strong><span>{linkedLesson.start}–{linkedLesson.end} · {linkedLesson.end && minutes(linkedLesson.end) - minutes(linkedLesson.start)} Minuten</span><small>{[linkedLesson.teacher, linkedLesson.room].filter(Boolean).join(' · ') || 'Ohne Lehrperson oder Zimmer'}</small>{data.cancellations.some(c => c.lessonId === linkedLesson.id && c.date === date) && <small>Diese Lektion ist ausgefallen. Die Prüfung wird ebenfalls als ausgefallen angezeigt.</small>}</div> : <>
+      <label>Fach oder Kategorie<select autoFocus={kind === 'lesson'} value={categoryId} onChange={e => { setCategory(e.target.value); if (kind === 'lesson') setTitle(''); }}>{data.categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}<option value="other">Andere …</option></select></label>
       {categoryId === 'other' && <label>Neues Fach<input maxLength={60} required value={categoryName} onChange={e => setCategoryName(e.target.value)} placeholder="z. B. Geschichte" /><small className="hint">Eine passende Farbe wird automatisch zugeteilt.</small></label>}
+      </>}
       <label>{kind === 'lesson' ? 'Thema (optional)' : 'Bezeichnung (optional)'}<input maxLength={100} value={title} onChange={e => setTitle(e.target.value)} placeholder="Ohne Eingabe wird der Fachname verwendet" /></label>
-      {kind === 'lesson' ? <label>Wochentag<select value={weekday} onChange={e => setWeekday(Number(e.target.value))}>{weekdays.slice(0, 5).map((name, i) => <option value={i + 1} key={name}>{name}</option>)}</select></label>
-        : <label>Datum<input type="date" min="1900-01-01" max="2200-12-31" required value={date} onChange={e => setDate(e.target.value)} /></label>}
+      {kind === 'lesson' && <label>Wochentag<select value={weekday} onChange={e => setWeekday(Number(e.target.value))}>{weekdays.slice(0, 5).map((name, i) => <option value={i + 1} key={name}>{name}</option>)}</select></label>}
+      {!linkedLesson && <>
       <div className="form-pair"><TimeSelect label="Beginn" value={start} onChange={value => { setStart(value); if (kind !== 'lesson' && minutes(value) + 45 < 1440) setEnd(clock(minutes(value) + 45)); }} />
         {kind === 'lesson' ? <label>Anzahl Lektionen<select value={count} onChange={e => setCount(e.target.value)}>{Array.from({ length: 8 }, (_, i) => <option key={i} value={i + 1}>{i + 1} · {(i + 1) * unit} Minuten</option>)}<option value="custom">Eigene Dauer</option></select></label> : <TimeSelect label="Ende" value={end} onChange={setEnd} />}</div>
       {kind === 'lesson' && (count === 'custom' ? <TimeSelect label="Ende" value={end} onChange={setEnd} /> : <p className="duration-preview">{start} bis <strong>{finish}</strong> · {Number(count) * unit} Minuten</p>)}
       <div className="form-pair"><label>Lehrperson<input maxLength={80} value={teacher} onChange={e => setTeacher(e.target.value)} placeholder="Optional" /></label><label>Zimmer oder Ort<input maxLength={80} value={room} onChange={e => setRoom(e.target.value)} placeholder="z. B. B204" /></label></div>
+      </>}
+      {kind === 'lesson' && original && data.appointments.some(a => a.lessonId === original.id) && <p className="hint">Verknüpfte Prüfungen übernehmen Änderungen an Zeit, Fach, Lehrperson und Zimmer. Beim Wechsel des Wochentags oder Löschen bleiben die Prüfungen als eigene Einträge am bisherigen Datum erhalten.</p>}
       <label>Notizen<textarea maxLength={2000} value={notes} onChange={e => setNotes(e.target.value)} rows={3} placeholder="Lernziele, Material oder weitere Informationen" /></label>
       {error && <p role="alert" className="error">{error}</p>}
       {storageError && <p role="alert" className="error">{storageError}</p>}

@@ -38,7 +38,7 @@ test('grades persist, weighted chart and calculators work, dashboard card can be
     await dialog.getByLabel('Gewichtung').fill(weight);
     await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
   }
-  await expect(page.locator('.grade-metrics .sage strong')).toHaveText('4.67');
+  await expect(page.getByRole('button', { name: 'Mathematik ansehen', exact: true })).toContainText('4.67');
   await expect(page.getByRole('img', { name: 'Notenverlauf und gewichteter Durchschnitt in zeitlicher Reihenfolge' })).toBeVisible();
   await page.getByRole('button', { name: 'Notenrechner', exact: true }).click();
   await expect(page.locator('.calculator-result output')).toHaveText('5.0000');
@@ -57,13 +57,14 @@ test('grades persist, weighted chart and calculators work, dashboard card can be
   await expect(page.locator('.grade-summary')).toHaveCount(0);
   await expect(page.locator('.app-shell')).toHaveAttribute('data-reduce-motion', 'true');
   await go(page, 'Noten');
+  await page.getByRole('button', { name: 'Mathematik Verlauf und Details', exact: true }).click();
   await expect(page.locator('.grade-list button')).toHaveCount(2);
   await page.locator('.grade-list').getByRole('button', { name: /Geometrie/ }).click();
   await page.getByLabel('Note', { exact: true }).fill('4.5');
   await page.getByRole('button', { name: 'Speichern', exact: true }).click();
-  await expect(page.locator('.grade-metrics .sage strong')).toHaveText('4.83');
+  await expect(page.getByRole('button', { name: 'Mathematik ansehen', exact: true })).toContainText('4.83');
   await page.locator('.grade-list').getByRole('button', { name: /Geometrie/ }).click();
   await page.getByRole('button', { name: 'Löschen', exact: true }).click();
   await page.getByRole('button', { name: 'Endgültig löschen' }).click();
-  await expect(page.locator('.grade-metrics .sage strong')).toHaveText('5.00');
+  await expect(page.getByRole('button', { name: 'Mathematik ansehen', exact: true })).toContainText('5.00');
 });

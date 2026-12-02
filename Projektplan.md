@@ -8,9 +8,9 @@ Design 1 bleibt die Grundlage: dunkles Grün, helle Karten und Fachfarben. Mobil
 
 Der Stundenplan ist als kompakte Tages- oder Wochenübersicht umgesetzt. Fächerwahl statt Pflichtnamen, neue Kategorie über Andere mit automatischer Farbe, Zeitwahl in Fünfminutenschritten und automatische Dauer anhand der Lektionsanzahl. Raum, Lehrperson, Notizen, Kopieren und datumsbezogene Ausfälle bleiben verfügbar.
 
-Der Kalender zeigt nur Prüfungen. Home zeigt Uhrzeit, Datum, den nächsten Eintrag samt Raum, den heutigen Plan und eine ausblendbare Notenübersicht. Die Einstellungen enthalten weitere echte Anzeige- und Planungsvorgaben.
+Der Kalender zeigt nur Prüfungen, die mit einer Lektion verknüpft oder eigenständig erfasst werden können. Verknüpfte Prüfungen übernehmen die Lektionsangaben und erscheinen am jeweiligen Datum anstelle der normalen Lektion. Home zeigt Uhrzeit, Datum, den nächsten Eintrag samt Raum, nur noch laufende und kommende Einträge ohne Ausfälle und eine ausblendbare Notenübersicht. Die Einstellungen enthalten weitere echte Anzeige- und Planungsvorgaben.
 
-Noten pro Fach mit Gewicht, Datum, Bearbeitung, Verlauf und Durchschnitt. Rechner für Punkte, anpassbare lineare Schlüssel, gewichteten Durchschnitt und Zielnote. Bestehende Browserdaten und Sicherungen bleiben kompatibel.
+Noten pro Fach mit Gewicht, Datum, Bearbeitung, Verlauf und Durchschnitt. Alle Fachschnitte oben, darunter alle Verläufe mit antippbaren Details. Rechner für Punkte, anpassbare lineare Schlüssel, gewichteten Durchschnitt und Zielnote. Stundenplanbalken und Abstände entsprechen der tatsächlichen Dauer; kurze Einträge haben zusätzlich einen gut antippbaren Detailzugriff. Bestehende Browserdaten und Sicherungen bleiben kompatibel.
 
 ## Nächste gemeinsame Schritte
 

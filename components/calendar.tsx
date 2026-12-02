@@ -118,23 +118,33 @@ export function CalendarView({ data, now, timetable, open, add, showClass }: {
 }
 function CompactTimetable({ dates, data, now, open, week }: { dates: string[]; data: PlannerData; now: Date; open: (entry: Occurrence) => void; week: boolean }) {
   const today = dateKey(now), current = now.getHours() * 60 + now.getMinutes();
+  const days = dates.map(date => ({ date, entries: occursOn(data, date).filter(e => (e.kind === 'lesson' || e.lessonId) && (data.preferences.showCancelled || !e.cancelled)) }));
+  const all = days.flatMap(day => day.entries);
+  const first = all.length ? Math.min(1440 - 45, ...all.map(e => minutes(e.start))) : 8 * 60;
+  const last = all.length ? Math.min(1440, Math.max(first + 45, ...all.map(e => minutes(e.end)))) : 9 * 60;
+  const scale = 1;
+  const ticks = [first, ...Array.from({ length: 24 }, (_, i) => i * 60).filter(t => t > first + 15 && t < last - 15), last];
   return <div className={'compact-timetable ' + (week ? 'whole-week' : 'single-day')}>
-    {dates.map(date => {
-      const entries = occursOn(data, date).filter(e => e.kind === 'lesson' && (data.preferences.showCancelled || !e.cancelled));
-      const active = entries.some(e => minutes(e.start) <= current && minutes(e.end) > current);
-      const gapIndex = date === today && !active ? entries.findIndex(e => minutes(e.start) > current) : -2;
-      const marker = <div className="compact-now" aria-label={'Aktuelle Zeit ' + clock(current)}><i /><span>{clock(current)} · Jetzt</span></div>;
+    {days.map(({ date, entries }) => {
       return <article className={'compact-day ' + (date === today ? 'today-column' : '')} key={date}>
         <header><h2>{weekdays[(parseDate(date).getDay() + 6) % 7]}</h2><span>{readableDate(date, true)}</span></header>
         {!entries.length && <p className="hint timetable-empty">Noch keine Lektionen</p>}
-        {entries.map((entry, index) => {
-          const running = date === today && minutes(entry.start) <= current && minutes(entry.end) > current;
-          return <div key={entry.key}>{gapIndex === index && marker}<button className={'compact-lesson ' + (entry.cancelled ? 'cancelled ' : '') + (running ? 'running' : '')} style={categoryStyle(data.categories.find(c => c.id === entry.categoryId))} onClick={() => open(entry)} aria-label={entry.title + ', ' + entry.start + ' bis ' + entry.end + (entry.cancelled ? ', ausgefallen' : '')}>
-            <span className="lesson-time">{entry.start}<small>{entry.end}</small></span><span className="lesson-info"><strong>{entry.title}</strong><small>{entry.cancelled ? 'Ausgefallen' : [entry.room, entry.teacher].filter(Boolean).join(' · ') || 'Details öffnen'}</small></span>
-            {running && <span className="lesson-position" style={{ top: (current - minutes(entry.start)) / (minutes(entry.end) - minutes(entry.start)) * 100 + '%' }} aria-label={'Aktuelle Zeit ' + clock(current)} />}
-          </button></div>;
-        })}
-        {gapIndex === -1 && marker}
+        {!!entries.length && <div className="lesson-track" style={{ height: (last - first) * scale }}>
+          {ticks.map(t => <div className="track-tick" key={t} style={{ top: (t - first) * scale }}><span>{clock(t)}</span></div>)}
+          {layoutEvents(entries).map(({ event: entry, column, columns }) => {
+            const duration = minutes(entry.end) - minutes(entry.start);
+            const running = !entry.cancelled && date === today && minutes(entry.start) <= current && minutes(entry.end) > current;
+            return <button key={entry.key} className={'compact-lesson proportional-lesson ' + (entry.cancelled ? 'cancelled ' : '') + (running ? 'running ' : '') + (duration < 25 ? 'short-lesson' : '')}
+              style={{ ...categoryStyle(data.categories.find(c => c.id === entry.categoryId)), top: (minutes(entry.start) - first) * scale, height: duration * scale, left: column / columns * 100 + '%', width: 'calc(' + 100 / columns + '% - 2px)' }}
+              onClick={() => open(entry)} aria-label={entry.title + ', ' + entry.start + ' bis ' + entry.end + (entry.cancelled ? ', ausgefallen' : '')}
+              title={[entry.title, entry.start + '–' + entry.end, entry.room, entry.teacher].filter(Boolean).join(' · ')}>
+              {duration >= 25 && <span className="lesson-info"><strong>{entry.cancelled ? 'Ausfall · ' : entry.kind === 'exam' ? 'Prüfung · ' : ''}{entry.title}</strong><small>{entry.start}–{entry.end}{entry.room ? ' · ' + entry.room : ''}</small>{duration >= 65 && <small>{entry.teacher}</small>}</span>}
+            </button>;
+          })}
+          {date === today && current >= first && current <= last && <div className="now-line" style={{ top: (current - first) * scale }} aria-label={'Aktuelle Zeit ' + clock(current)}><span className="track-now-label">{clock(current)}</span></div>}
+        </div>}
+        {date === today && (current < first || current > last || !entries.length) && <div className="compact-now" aria-label={'Aktuelle Zeit ' + clock(current)}><i /><span>{clock(current)} · Jetzt</span></div>}
+        {entries.some(e => minutes(e.end) - minutes(e.start) < 25) && <div className="short-lesson-details"><p className="hint">Kurze Einträge</p>{entries.filter(e => minutes(e.end) - minutes(e.start) < 25).map(entry => <button key={entry.key} style={categoryStyle(data.categories.find(c => c.id === entry.categoryId))} onClick={() => open(entry)} aria-label={'Details: ' + entry.title}><span className="subject-dot" /><span><strong>{entry.title}</strong><small>{entry.start}–{entry.end} · {minutes(entry.end) - minutes(entry.start)} Min.{entry.cancelled ? ' · Ausgefallen' : ''}</small></span><Icon name="right" size={14} /></button>)}</div>}
       </article>;
     })}
   </div>;

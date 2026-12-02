@@ -312,3 +312,40 @@ dd { margin: 0; overflow-wrap: anywhere; }
   .whole-week .lesson-time { font-size: 10px; }
 }
 @media (min-width: 380px) and (max-width: 700px) { .whole-week { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+
+/* Duration is geometry: one minute equals one pixel, including short entries. */
+.lesson-track { position: relative; margin: 20px 0 20px 34px; }
+.track-tick { position: absolute; width: 100%; border-top: 1px solid var(--line); pointer-events: none; }
+.track-tick > span { position: absolute; left: -34px; top: -6px; font-size: 9px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.compact-timetable .proportional-lesson { position: absolute; min-height: 0; margin: 0; padding: 0 7px; border-radius: 4px; overflow: hidden; align-items: center; box-shadow: inset 0 -1px var(--surface); }
+.proportional-lesson .lesson-info strong, .proportional-lesson .lesson-info small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proportional-lesson .lesson-info strong { font-size: 12px; }
+.proportional-lesson .lesson-info small { font-size: 10px; margin-top: 2px; }
+.compact-timetable .short-lesson { padding: 0; border-radius: 2px; background: color-mix(in srgb, var(--subject) 45%, var(--surface)); }
+.lesson-track .now-line { z-index: 3; pointer-events: none; left: -6px; right: auto; width: 10px; }
+.track-now-label { position: absolute; right: 13px; top: 4px; color: #b54132; background: var(--surface); padding: 1px 0; border-radius: 3px; font-size: 9px; }
+.short-lesson-details { border-top: 1px solid var(--line); padding-top: 8px; }
+.short-lesson-details > button { width: 100%; min-height: 44px; text-align: left; border: 0; padding: 7px 0; }
+.short-lesson-details button > span:nth-child(2) { flex: 1; min-width: 0; }
+.short-lesson-details strong, .short-lesson-details small { display: block; overflow-wrap: anywhere; }
+.short-lesson-details strong { font-size: 11px; }.short-lesson-details small { font-size: 10px; color: var(--muted); margin-top: 4px; }
+.upcoming-hint { margin: -4px 0 10px; }
+.linked-lesson-preview { display: grid; gap: 7px; background: var(--green-soft); border-left: 3px solid; border-radius: 10px; padding: 14px; overflow-wrap: anywhere; }
+.linked-lesson-preview span { font-size: 13px; }.linked-lesson-preview small { font-size: 12px; color: var(--muted); }
+.linked-detail { margin-bottom: 16px; }
+.overview-toolbar { justify-content: space-between; align-items: center; flex-wrap: wrap; }.overview-toolbar h2 { font-size: 18px; margin-bottom: 5px; }
+.subject-overview { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.subject-overview > button { display: grid; grid-template-columns: 9px minmax(0, 1fr); text-align: left; gap: 7px; padding: 14px; background: color-mix(in srgb, var(--subject) 8%, var(--surface)); align-content: start; }
+.subject-overview strong { font-size: 12px; overflow-wrap: anywhere; }.subject-overview b { font-size: 28px; font-weight: 550; grid-column: 1 / -1; margin-top: 5px; }.subject-overview small { grid-column: 1 / -1; color: var(--muted); font-size: 10px; }
+.trends-heading { margin-top: 25px; align-items: baseline; flex-wrap: wrap; }.chart-legend { margin: 0 0 14px; line-height: 1.6; }
+.subject-trends { display: grid; gap: 14px; align-items: start; }.subject-trend { min-width: 0; padding: 16px; scroll-margin-top: 14px; }
+.subject-trend-trigger { display: block; border: 0; background: transparent; width: 100%; padding: 0; text-align: left; border-radius: 8px; }
+.subject-trend-trigger:hover { background: color-mix(in srgb, var(--subject) 4%, var(--surface)); }
+.trend-title { display: flex; align-items: center; gap: 8px; }.trend-title strong { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }.trend-title b { font-size: 22px; font-weight: 550; color: var(--subject); }
+.trend-footer { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--muted); }.trend-footer > span { display: flex; gap: 4px; align-items: center; }
+.empty-trend { display: block; color: var(--muted); font-size: 12px; padding: 25px 0; line-height: 1.5; }
+.subject-grade-details { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }.subject-grade-details[hidden] { display: none; }
+.subject-grade-details h3 { font-size: 13px; }.subject-grade-details .text-button { font-size: 11px; padding: 8px 0; }
+.subject-grade-details .grade-list { max-height: 320px; }.grade-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (min-width: 701px) { .subject-overview { grid-template-columns: repeat(3, minmax(0, 1fr)); }.subject-trends { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .subject-overview { grid-template-columns: repeat(5, minmax(0, 1fr)); } }

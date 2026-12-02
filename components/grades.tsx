@@ -18,23 +18,37 @@ export function GradeSummary({ data, open }: { data: PlannerData; open: () => vo
 export function Grades({ data, save, storageError }: Props) {
   const [tab, setTab] = useState<'grades' | 'calculator'>('grades');
   const [subject, setSubject] = useState(data.categories[0].id);
+  const [expanded, setExpanded] = useState<string | null>(null);
   const [editing, setEditing] = useState<Grade | 'new' | null>(null);
-  const rows = data.grades.filter(g => g.categoryId === subject).sort((a, b) => a.date.localeCompare(b.date));
-  const mean = average(rows), category = data.categories.find(c => c.id === subject)!;
+  const subjects = data.categories.map(category => {
+    const rows = data.grades.filter(g => g.categoryId === category.id).sort((a, b) => a.date.localeCompare(b.date));
+    return { ...category, rows, mean: average(rows) };
+  });
+  function openSubject(id: string, scroll = false) {
+    setSubject(id); setExpanded(expanded === id && !scroll ? null : id);
+    if (scroll) requestAnimationFrame(() => document.getElementById('trend-' + id)?.scrollIntoView({ behavior: data.preferences.reduceMotion ? 'instant' : 'smooth', block: 'start' }));
+  }
   return <section className="grades-page">
     <div className="grades-tabs segmented"><button aria-pressed={tab === 'grades'} onClick={() => setTab('grades')}>Meine Noten</button><button aria-pressed={tab === 'calculator'} onClick={() => setTab('calculator')}>Notenrechner</button></div>
     {tab === 'calculator' ? <Calculator data={data} /> : <>
-      <div className="grade-toolbar"><label>Fach<select value={subject} onChange={e => setSubject(e.target.value)}>{data.categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><button className="primary" onClick={() => setEditing('new')}><Icon name="plus" size={17} />Note eintragen</button></div>
-      <div className="grade-metrics"><article className="stat-card sage"><span>Gewichteter Fachschnitt</span><strong>{formatGrade(mean, data.preferences.gradeDecimals)}</strong></article><article className="stat-card lilac"><span>Erfasste Noten</span><strong>{rows.length}</strong></article><article className="stat-card target-card"><span>Dein Ziel</span><strong>{formatGrade(data.preferences.targetGrade, 1)}</strong></article></div>
-      <div className="grade-columns"><article className="card"><div className="section-title"><h2>Dein Verlauf</h2><span className="small-tag">{category.name}</span></div>
-        {rows.length ? <GradeChart rows={rows} target={data.preferences.targetGrade} color={category.color} /> : <div className="empty-inline"><Icon name="grades" /><p>Trage deine erste Note ein. Hier siehst du danach deinen Verlauf und den Fachschnitt.</p></div>}
-        <p className="hint">Punkte: Einzelnoten · Linie: gewichteter Schnitt bis zu dieser Prüfung · gestrichelt: dein Ziel. Intern wird nicht gerundet.</p>
-      </article><article className="card"><div className="section-title"><h2>{category.name}</h2><span className="hint">Schweizer Skala 1–6</span></div>
-        {!rows.length && <p className="hint">Noch keine Noten erfasst.</p>}
-        <div className="grade-list">{[...rows].reverse().map(grade => <button key={grade.id} onClick={() => setEditing(grade)}><span><strong>{grade.title}</strong><small>{readableDate(grade.date, true)} · Gewicht {grade.weight}</small></span><b>{formatGrade(grade.value, data.preferences.gradeDecimals)}</b><Icon name="edit" size={15} /></button>)}</div>
-      </article></div>
+      <div className="grade-toolbar overview-toolbar"><div><h2>Alle Fächer im Blick</h2><p className="hint">Deine Fachschnitte · Ziel {formatGrade(data.preferences.targetGrade, 1)}</p></div><button className="primary" onClick={() => setEditing('new')}><Icon name="plus" size={17} />Note eintragen</button></div>
+      <div className="subject-overview">{subjects.map(category => <button key={category.id} style={categoryStyle(category)} onClick={() => openSubject(category.id, true)} aria-label={category.name + ' ansehen'}><span className="subject-dot" /><strong>{category.name}</strong><b>{formatGrade(category.mean, data.preferences.gradeDecimals)}</b><small>{category.rows.length ? category.rows.length + ' Noten · gewichtet' : 'Noch keine Noten'}</small></button>)}</div>
+      <div className="section-title trends-heading"><h2>Deine Verläufe</h2><span className="hint">Fach antippen für Details</span></div>
+      <p className="hint chart-legend">Punkte: Einzelnoten · Linie: gewichteter Schnitt · gestrichelt: dein Ziel. Keine Zwischenrundung.</p>
+      <div className="subject-trends">{subjects.map(category => <article className="card subject-trend" id={'trend-' + category.id} key={category.id} style={categoryStyle(category)}>
+        <button className="subject-trend-trigger" aria-expanded={expanded === category.id} aria-controls={'grades-' + category.id} onClick={() => openSubject(category.id)} aria-label={category.name + ' Verlauf und Details'}>
+          <span className="trend-title"><span className="subject-dot" /><strong>{category.name}</strong><b>{formatGrade(category.mean, data.preferences.gradeDecimals)}</b></span>
+          {category.rows.length ? <GradeChart rows={category.rows} target={data.preferences.targetGrade} color={category.color} /> : <span className="empty-trend">Dein Verlauf beginnt mit der ersten Note.</span>}
+          <span className="trend-footer">{category.rows.length} Noten <span>{expanded === category.id ? 'Details schliessen' : 'Details ansehen'} <Icon name="right" size={14} /></span></span>
+        </button>
+        <div id={'grades-' + category.id} hidden={expanded !== category.id} className="subject-grade-details">
+          <div className="section-title"><h3>Prüfungsnoten</h3><button className="text-button" onClick={() => { setSubject(category.id); setEditing('new'); }}><Icon name="plus" size={15} />Note hinzufügen</button></div>
+          {!category.rows.length && <p className="hint">Noch keine Noten in diesem Fach.</p>}
+          <div className="grade-list">{[...category.rows].reverse().map(grade => <button key={grade.id} onClick={() => { setSubject(category.id); setEditing(grade); }}><span><strong>{grade.title}</strong><small>{readableDate(grade.date, true)} · Gewicht {grade.weight}</small>{grade.notes && <small className="grade-note">{grade.notes}</small>}</span><b>{formatGrade(grade.value, data.preferences.gradeDecimals)}</b><Icon name="edit" size={15} /></button>)}</div>
+        </div>
+      </article>)}</div>
     </>}
-    {editing && <GradeEditor data={data} subject={subject} grade={editing === 'new' ? undefined : editing} save={save} close={() => setEditing(null)} storageError={storageError} />}
+    {editing && <GradeEditor data={data} subject={subject} grade={editing === 'new' ? undefined : editing} save={next => { const ok = save(next); if (ok) { const changed = next.grades.find(g => !data.grades.includes(g)); if (changed) { setSubject(changed.categoryId); setExpanded(changed.categoryId); } } return ok; }} close={() => setEditing(null)} storageError={storageError} />}
   </section>;
 }
 function GradeChart({ rows, target, color }: { rows: Grade[]; target: number; color: string }) {

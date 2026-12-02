@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initialData, dateKey, moveDate, weekStart, monthDays, moveMonth, occursOn, layoutEvents, validateData } from '../lib/planner.ts';
+import { initialData, dateKey, moveDate, weekStart, monthDays, moveMonth, occursOn, layoutEvents, validateData, remainingToday, updateLesson } from '../lib/planner.ts';
 import { average, pointsGrade, requiredGrade } from '../lib/grades.ts';
 
 test('Legacy plans migrate without losing lessons; malformed grades and preferences are rejected', () => {
@@ -68,4 +68,46 @@ test('Imports reject invalid dates, time ranges, category references and duplica
   assert.throws(() => validateData({ ...data, lessons: [lesson, lesson] }));
   assert.throws(() => validateData({ ...data, appointments: [{ ...lesson, id: 'bad', kind: 'exam', date: '2026-02-30' }] }));
   assert.throws(() => validateData({ ...data, categories: [{ id: 'subject-0', name: 'Fach', color: 'url(https://other)' }] }));
+});
+
+test('Home excludes ended and cancelled entries, keeps ongoing and upcoming entries', () => {
+  const data = { ...initialData(), lessons: [lesson,
+    { ...lesson, id: 'ongoing', start: '08:45', end: '09:30' },
+    { ...lesson, id: 'cancelled', start: '09:30', end: '10:15' },
+    { ...lesson, id: 'future', start: '10:30', end: '11:15' },
+  ], cancellations: [{ lessonId: 'cancelled', date: '2026-12-07' }] };
+  assert.deepEqual(remainingToday(data, new Date(2026, 11, 7, 8, 45)).map(e => e.id), ['ongoing', 'future']);
+  assert.deepEqual(remainingToday(data, new Date(2026, 11, 7, 11, 15)), []);
+  assert.deepEqual(remainingToday(data, new Date(2026, 11, 6, 8)), []);
+});
+
+test('Linked exam replaces only its dated lesson, inherits cancellation and rejects broken links', () => {
+  const exam = { ...lesson, id: 'exam', lessonId: lesson.id, title: 'Algebra', date: '2026-12-07', kind: 'exam' };
+  const data = validateData({ ...initialData(), lessons: [lesson], appointments: [exam] });
+  assert.equal(occursOn(data, exam.date).length, 1);
+  assert.equal(occursOn(data, exam.date)[0].kind, 'exam');
+  assert.equal(occursOn(data, '2026-12-14')[0].kind, 'lesson');
+  const cancelled = { ...data, cancellations: [{ lessonId: lesson.id, date: exam.date }] };
+  assert.equal(occursOn(cancelled, exam.date)[0].cancelled, true);
+  assert.deepEqual(remainingToday(cancelled, new Date(2026, 11, 7, 8)), []);
+  assert.throws(() => validateData({ ...data, appointments: [{ ...exam, lessonId: 'missing' }] }));
+  assert.throws(() => validateData({ ...data, appointments: [{ ...exam, date: '2026-12-08' }] }));
+  assert.throws(() => validateData({ ...data, appointments: [exam, { ...exam, id: 'duplicate' }] }));
+  assert.doesNotThrow(() => validateData(JSON.parse(JSON.stringify(data))));
+});
+
+test('Linked exams follow edits and survive deleted or weekday-moved lessons without changing dates', () => {
+  const exam = { ...lesson, id: 'exam', lessonId: lesson.id, title: 'Algebra', date: '2026-12-07', kind: 'exam' };
+  const data = { ...initialData(), lessons: [lesson], appointments: [exam] };
+  const changed = updateLesson(data, lesson.id, { ...lesson, start: '10:00', end: '10:45', room: 'B301' });
+  assert.equal(changed.appointments[0].room, 'B301');
+  assert.equal(occursOn(changed, exam.date)[0].start, '10:00');
+  const moved = validateData(updateLesson(changed, lesson.id, { ...changed.lessons[0], weekday: 2 }));
+  assert.equal(moved.appointments[0].lessonId, undefined);
+  assert.equal(moved.appointments[0].date, exam.date);
+  assert.equal(moved.appointments[0].start, '10:00');
+  const removed = validateData(updateLesson(changed, lesson.id));
+  assert.equal(removed.lessons.length, 0);
+  assert.equal(removed.appointments[0].lessonId, undefined);
+  assert.equal(removed.appointments[0].room, 'B301');
 });

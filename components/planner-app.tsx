@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { dateKey, moveDate, occursOn, parseDate, type Occurrence, type PlannerData } from '../lib/planner';
+import { dateKey, moveDate, occursOn, parseDate, remainingToday, type Occurrence, type PlannerData } from '../lib/planner';
 import { usePlanner } from '../lib/use-planner';
 import { Agenda, CalendarView, categoryStyle, readableDate } from './calendar';
 import { Editor, type EditorRequest } from './editor';
@@ -60,13 +60,10 @@ export default function PlannerApp() {
   }
   if (!ready || !now) return <div className="boot"><span className="brand-mark">N</span><p>Dein Plan wird geladen …</p></div>;
   const today = dateKey(now);
-  const todayEntries = occursOn(data, today).filter(e => data.preferences.showCancelled || !e.cancelled);
   const time = now.toTimeString().slice(0, 5);
-  const remaining = todayEntries.filter(e => !e.cancelled && e.end > time);
-  const upcoming: Occurrence[] = [
-    ...Array.from({ length: 8 }, (_, i) => occursOn(data, moveDate(today, i)).filter(e => e.kind === 'lesson' && !e.cancelled)).flat(),
-    ...data.appointments.map(a => ({ ...a, key: a.id, cancelled: false })),
-  ].filter(e => e.date > today || (e.date === today && e.end > time)).sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
+  const remaining = remainingToday(data, now);
+  const upcomingDates = new Set([...Array.from({ length: 8 }, (_, i) => moveDate(today, i)), ...data.appointments.filter(a => a.date >= today).map(a => a.date)]);
+  const upcoming = [...upcomingDates].flatMap(date => occursOn(data, date)).filter(e => !e.cancelled && (e.date > today || e.end > time)).sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
   const nextEntry = upcoming[0];
   const selectedDetail = detail ? occursOn(data, detail.date).find(e => e.key === detail.key) : undefined;
   return <div className="app-shell" data-reduce-motion={data.preferences.reduceMotion}>
@@ -82,7 +79,7 @@ export default function PlannerApp() {
                 {nextEntry ? <button className="up-next" onClick={() => setDetail(nextEntry)}><span><small>{nextEntry.date === today && nextEntry.start <= time ? 'Jetzt' : 'Als Nächstes'} · {readableDate(nextEntry.date, true)} · {nextEntry.start}</small><strong>{nextEntry.title}</strong><small>{[nextEntry.room, nextEntry.teacher].filter(Boolean).join(' · ') || 'Details ansehen'}</small></span><Icon name="right" size={18} /></button> : <p>Freier Kopf. Dein nächster Eintrag erscheint hier.</p>}
               </article>
               {data.preferences.showStats && <div className="stats-grid"><article className="stat-card sage"><Icon name="schedule" /><strong>{remaining.filter(e => e.kind === 'lesson').length}</strong><span>Lektionen noch heute</span></article><article className="stat-card lilac"><Icon name="calendar" /><strong>{data.appointments.filter(a => a.date >= today && a.date <= moveDate(today, 6) && a.kind === 'exam').length}</strong><span>Prüfungen in 7 Tagen</span></article></div>}
-              <article className="card today-card"><div className="section-title"><h2>Heute im Blick</h2><span className="time-label"><Icon name="clock" size={14} />{time}</span></div><Agenda entries={todayEntries} data={data} open={setDetail} /><button className="text-button" onClick={() => changePage('calendar')}>Kalender öffnen <Icon name="right" size={15} /></button></article>
+              <article className="card today-card"><div className="section-title"><h2>Ab jetzt anstehend</h2><span className="time-label"><Icon name="clock" size={14} />{time}</span></div><p className="hint upcoming-hint">Laufend und als Nächstes · heute</p><Agenda entries={remaining} data={data} open={setDetail} empty="Für heute steht nichts mehr an. Deinen nächsten Eintrag siehst du oben." /><button className="text-button" onClick={() => changePage('calendar')}>Kalender öffnen <Icon name="right" size={15} /></button></article>
               {data.preferences.showGrades && <GradeSummary data={data} open={() => changePage('grades')} />}
             </div>
           </>}
@@ -99,11 +96,14 @@ export default function PlannerApp() {
       <div className="detail-banner" style={categoryStyle(data.categories.find(c => c.id === selectedDetail.categoryId))}><span className="category-name">{data.categories.find(c => c.id === selectedDetail.categoryId)?.name}</span><h3>{selectedDetail.title}</h3>{selectedDetail.cancelled && <span className="small-tag">Ausgefallen</span>}</div>
       <dl className="detail-list"><div><dt><Icon name="calendar" />Datum</dt><dd>{readableDate(selectedDetail.date)}</dd></div><div><dt><Icon name="clock" />Zeit</dt><dd>{selectedDetail.start}–{selectedDetail.end}</dd></div>{selectedDetail.teacher && <div><dt><Icon name="user" />Lehrperson</dt><dd>{selectedDetail.teacher}</dd></div>}{selectedDetail.room && <div><dt><Icon name="pin" />Ort</dt><dd>{selectedDetail.room}</dd></div>}</dl>
       {selectedDetail.notes && <div className="notes"><h4>Notizen</h4><p>{selectedDetail.notes}</p></div>}
+      {selectedDetail.lessonId && <p className="hint linked-detail">Mit einer Wochenlektion verknüpft. Zeit, Fach, Lehrperson und Zimmer folgen dem Stundenplan.</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="detail-actions"><button className="primary" onClick={() => setEditor({ kind: selectedDetail.kind, date: selectedDetail.date, weekday: (parseDate(selectedDetail.date).getDay() + 6) % 7 + 1, existing: selectedDetail })}><Icon name="edit" size={17} />{selectedDetail.kind === 'lesson' ? 'Wochenlektion bearbeiten' : 'Bearbeiten'}</button>
         <button onClick={() => setEditor({ kind: selectedDetail.kind, date: selectedDetail.date, weekday: (parseDate(selectedDetail.date).getDay() + 6) % 7 + 1, copy: selectedDetail })}><Icon name="plus" size={17} />Als neuen Eintrag übernehmen</button>
-        {selectedDetail.kind === 'lesson' && <button onClick={() => {
-          const cancellations = selectedDetail.cancelled ? data.cancellations.filter(c => c.lessonId !== selectedDetail.id || c.date !== selectedDetail.date) : [...data.cancellations, { lessonId: selectedDetail.id, date: selectedDetail.date }];
+        {selectedDetail.kind === 'lesson' && !selectedDetail.cancelled && <button onClick={() => setEditor({ kind: 'exam', date: selectedDetail.date, weekday: (parseDate(selectedDetail.date).getDay() + 6) % 7 + 1, lessonId: selectedDetail.id })}>Prüfung in dieser Lektion</button>}
+        {(selectedDetail.kind === 'lesson' || selectedDetail.lessonId) && <button onClick={() => {
+          const lessonId = selectedDetail.lessonId || selectedDetail.id;
+          const cancellations = selectedDetail.cancelled ? data.cancellations.filter(c => c.lessonId !== lessonId || c.date !== selectedDetail.date) : [...data.cancellations, { lessonId, date: selectedDetail.date }];
           persist({ ...data, cancellations });
         }}>{selectedDetail.cancelled ? 'Ausfall zurücknehmen' : 'An diesem Tag ausgefallen'}</button>}
       </div>

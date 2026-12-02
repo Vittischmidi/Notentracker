@@ -9,7 +9,7 @@ export type Lesson = {
 export type Appointment = {
   id: string; categoryId: string; title: string; date: string;
   start: string; end: string; teacher: string; room: string; notes: string;
-  kind: 'exam' | 'event';
+  kind: 'exam' | 'event'; lessonId?: string;
 };
 export type PlannerData = {
   version: 1;
@@ -24,7 +24,7 @@ export type PlannerData = {
 export type Occurrence = {
   key: string; id: string; title: string; date: string; categoryId: string;
   start: string; end: string; teacher: string; room: string; notes: string;
-  kind: 'lesson' | 'event' | 'exam'; cancelled: boolean;
+  kind: 'lesson' | 'event' | 'exam'; cancelled: boolean; lessonId?: string;
 };
 export const STORAGE_KEY = 'notentracker.planner.v1';
 export const weekdays = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
@@ -78,14 +78,40 @@ export function clock(total: number): string {
 }
 export function occursOn(data: PlannerData, date: string): Occurrence[] {
   const day = (parseDate(date).getDay() + 6) % 7 + 1;
-  const lessons: Occurrence[] = data.lessons.filter(l => l.weekday === day).map(l => ({
+  const appointments = data.appointments.filter(a => a.date === date);
+  const replaced = new Set(appointments.filter(a => a.kind === 'exam' && a.lessonId).map(a => a.lessonId));
+  const lessons: Occurrence[] = data.lessons.filter(l => l.weekday === day && !replaced.has(l.id)).map(l => ({
     ...l, date, key: l.id + ':' + date, kind: 'lesson',
     cancelled: data.cancellations.some(c => c.lessonId === l.id && c.date === date),
   }));
-  const events: Occurrence[] = data.appointments.filter(a => a.date === date).map(a => ({
-    ...a, key: a.id, cancelled: false,
-  }));
+  const events: Occurrence[] = appointments.map(a => {
+    const linked = data.lessons.find(l => l.id === a.lessonId && l.weekday === day);
+    return { ...a, ...(linked ? lessonFields(linked) : {}), key: a.id,
+      cancelled: !!linked && data.cancellations.some(c => c.lessonId === linked.id && c.date === date) };
+  });
   return [...lessons, ...events].sort((a, b) => a.start.localeCompare(b.start) || a.title.localeCompare(b.title));
+}
+export function lessonFields(lesson: Lesson) {
+  return { categoryId: lesson.categoryId, start: lesson.start, end: lesson.end, teacher: lesson.teacher, room: lesson.room };
+}
+// Keep linked exams in sync. If a weekly lesson moves to another weekday or is
+// deleted, preserve each exam at its original date/time as a standalone entry.
+export function updateLesson(data: PlannerData, id: string, replacement?: Lesson): PlannerData {
+  const original = data.lessons.find(l => l.id === id);
+  return { ...data,
+    lessons: replacement ? [...data.lessons.filter(l => l.id !== id), replacement] : data.lessons.filter(l => l.id !== id),
+    appointments: data.appointments.map(a => {
+      if (a.lessonId !== id) return a;
+      if (replacement && replacement.weekday === (parseDate(a.date).getDay() + 6) % 7 + 1) return { ...a, ...lessonFields(replacement) };
+      const { lessonId: _link, ...standalone } = a;
+      return { ...standalone, ...(original ? lessonFields(original) : {}) };
+    }),
+    cancellations: replacement && original?.weekday === replacement.weekday ? data.cancellations : data.cancellations.filter(c => c.lessonId !== id),
+  };
+}
+export function remainingToday(data: PlannerData, now: Date): Occurrence[] {
+  const time = clock(now.getHours() * 60 + now.getMinutes());
+  return occursOn(data, dateKey(now)).filter(e => !e.cancelled && e.end > time);
 }
 export function layoutEvents(events: Occurrence[]): { event: Occurrence; column: number; columns: number }[] {
   // Simultaneous entries share the available width, including chains of overlaps.
@@ -151,8 +177,16 @@ export function validateData(value: unknown): PlannerData {
   for (const lesson of value.lessons) {
     if (!record(lesson) || !Number.isInteger(lesson.weekday) || Number(lesson.weekday) < 1 || Number(lesson.weekday) > 5) return fail();
   }
+  const linkedSlots = new Set<string>();
   for (const entry of value.appointments) {
     if (!record(entry) || !validDate(entry.date) || !['exam', 'event'].includes(String(entry.kind))) return fail();
+    if (entry.lessonId !== undefined) {
+      const linked = value.lessons.find(l => l.id === entry.lessonId);
+      const slot = entry.lessonId + ':' + entry.date;
+      if (entry.kind !== 'exam' || !validText(entry.lessonId, 80, true) || !linked
+        || linked.weekday !== (parseDate(entry.date).getDay() + 6) % 7 + 1 || linkedSlots.has(slot)) return fail();
+      linkedSlots.add(slot);
+    }
   }
   const lessonIds = new Set(value.lessons.map(l => l.id));
   const cancelled = new Set<string>();
