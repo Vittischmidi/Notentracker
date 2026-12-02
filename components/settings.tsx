@@ -19,11 +19,21 @@ export function Settings({ data, save, theme, setTheme, storageError }: {
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Die Datei konnte nicht gelesen werden.'); }
   }
   return <section className="settings-grid">
+    <article className="card preferences-card"><h2>Dein Dashboard</h2>
+      {([['showGrades', 'Notenübersicht auf Home'], ['showStats', 'Kennzahlen auf Home'], ['showCancelled', 'Ausgefallene Lektionen anzeigen'], ['reduceMotion', 'Animationen reduzieren']] as const).map(([key, label]) => <label className="toggle-row" key={key}><span>{label}</span><input type="checkbox" checked={data.preferences[key]} onChange={e => save({ ...data, preferences: { ...data.preferences, [key]: e.target.checked } })} /></label>)}
+    </article>
+    <article className="card preferences-card"><h2>Planung & Noten</h2><div className="entry-form">
+      <label>Stundenplan beim Öffnen<select value={data.preferences.timetableView} onChange={e => save({ ...data, preferences: { ...data.preferences, timetableView: e.target.value as 'day' | 'week' } })}><option value="day">Ein Tag</option><option value="week">Ganze Woche</option></select></label>
+      <label>Kalender beim Öffnen<select value={data.preferences.calendarView} onChange={e => save({ ...data, preferences: { ...data.preferences, calendarView: e.target.value as 'day' | 'week' | 'month' } })}><option value="day">Tag</option><option value="week">Woche</option><option value="month">Monat</option></select></label>
+      <label>Minuten pro neuer Lektion<select value={data.preferences.lessonMinutes} onChange={e => save({ ...data, preferences: { ...data.preferences, lessonMinutes: Number(e.target.value) } })}>{Array.from({ length: 16 }, (_, i) => 15 + i * 5).map(value => <option key={value} value={value}>{value} Minuten</option>)}</select><small className="hint">Standard 45 Minuten. Bestehende Zeiten werden nicht verändert.</small></label>
+      <div className="form-pair"><label>Dein Notenziel<select value={data.preferences.targetGrade} onChange={e => save({ ...data, preferences: { ...data.preferences, targetGrade: Number(e.target.value) } })}>{!Number.isInteger(data.preferences.targetGrade * 4) && <option value={data.preferences.targetGrade}>{data.preferences.targetGrade}</option>}{Array.from({ length: 21 }, (_, i) => 1 + i / 4).map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+      <label>Dezimalstellen<select value={data.preferences.gradeDecimals} onChange={e => save({ ...data, preferences: { ...data.preferences, gradeDecimals: Number(e.target.value) } })}>{[0, 1, 2, 3, 4].map(value => <option key={value} value={value}>{value}</option>)}</select></label></div><p className="hint">Nur die Anzeige wird gerundet. Berechnungen verwenden die vollständigen Werte.</p>
+    </div></article>
     <article className="card"><div className="section-title"><h2>Deine Oberfläche</h2><Icon name="settings" /></div><p className="hint">Wähle, wie sich dein Planer anfühlt.</p>
       <div className="theme-options">{(['light', 'dark', 'system'] as const).map((value, i) => <button key={value} aria-pressed={theme === value} onClick={() => setTheme(value)}><span className={'theme-sample ' + value} /><span>{['Hell', 'Dunkel', 'Wie Gerät'][i]}</span></button>)}</div>
     </article>
     <article className="card"><div className="section-title"><h2>Fächer & Farben</h2><button className="icon-button" aria-label="Kategorie hinzufügen" onClick={() => setCategory({ id: crypto.randomUUID(), name: '', color: palette[data.categories.length % palette.length] })}><Icon name="plus" /></button></div>
-      <p className="hint">Farben gelten im Stundenplan und im Kalender.</p>
+      <p className="hint">Farben gelten im Stundenplan, bei Prüfungen und Noten.</p>
       <div className="category-list">{data.categories.map(c => <button key={c.id} onClick={() => setCategory(c)}><i style={{ background: c.color }} /><span>{c.name}</span><Icon name="edit" size={16} /></button>)}</div>
     </article>
     <article className="card"><h2>Deine Daten</h2><p className="hint">Dein Plan wird in diesem Browser gespeichert. Eine Sicherung schützt dich vor Datenverlust beim Löschen der Browserdaten und lässt sich auf einem anderen Gerät importieren.</p>
@@ -42,7 +52,7 @@ export function Settings({ data, save, theme, setTheme, storageError }: {
       {storageError && <p className="error" role="alert">{storageError}</p>}
       <footer className="form-actions"><button type="button" onClick={() => setCategory(null)}>Abbrechen</button><button className="primary">Speichern</button></footer>
     </form></Modal>}
-    {imported && <Modal title="Sicherung wiederherstellen" close={() => setImported(null)}><p>Die Sicherung enthält {imported.lessons.length} Lektionen und {imported.appointments.length} Termine. Beim Import wird dein aktueller Plan vollständig ersetzt.</p><div className="button-row"><button onClick={() => exportData(data)}>Aktuellen Plan sichern</button><button className="primary" onClick={() => { if (save(imported, true)) { setImported(null); setMessage('Sicherung wiederhergestellt.'); } }}>Ersetzen und importieren</button></div></Modal>}
+    {imported && <Modal title="Sicherung wiederherstellen" close={() => setImported(null)}><p>Die Sicherung enthält {imported.lessons.length} Lektionen und {imported.appointments.length} Termine und {imported.grades.length} Noten. Beim Import wird dein aktueller Plan vollständig ersetzt.</p><div className="button-row"><button onClick={() => exportData(data)}>Aktuellen Plan sichern</button><button className="primary" onClick={() => { if (save(imported, true)) { setImported(null); setMessage('Sicherung wiederhergestellt.'); } }}>Ersetzen und importieren</button></div></Modal>}
   </section>;
 }
 export function ClassPreview({ data, save, close, storageError }: { data: PlannerData; save: (data: PlannerData) => boolean; close: () => void; storageError: string }) {

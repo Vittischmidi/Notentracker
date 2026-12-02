@@ -1,4 +1,7 @@
 export type Category = { id: string; name: string; color: string };
+export type Grade = { id: string; categoryId: string; title: string; date: string; value: number; weight: number; notes: string };
+export type Preferences = { showGrades: boolean; showStats: boolean; showCancelled: boolean; reduceMotion: boolean; timetableView: 'day' | 'week'; calendarView: 'day' | 'week' | 'month'; gradeDecimals: number; targetGrade: number; lessonMinutes: number };
+export const defaultPreferences: Preferences = { showGrades: true, showStats: true, showCancelled: true, reduceMotion: false, timetableView: 'day', calendarView: 'month', gradeDecimals: 2, targetGrade: 4, lessonMinutes: 45 };
 export type Lesson = {
   id: string; categoryId: string; title: string; weekday: number;
   start: string; end: string; teacher: string; room: string; notes: string;
@@ -15,6 +18,8 @@ export type PlannerData = {
   appointments: Appointment[];
   cancellations: { lessonId: string; date: string }[];
   className: string;
+  grades: Grade[];
+  preferences: Preferences;
 };
 export type Occurrence = {
   key: string; id: string; title: string; date: string; categoryId: string;
@@ -30,7 +35,7 @@ export function initialData(): PlannerData {
     categories: ['Mathematik', 'Deutsch', 'Englisch', 'Natur und Technik', 'Sport'].map((name, i) => ({
       id: 'subject-' + i, name, color: palette[i],
     })),
-    lessons: [], appointments: [], cancellations: [], className: '',
+    lessons: [], appointments: [], cancellations: [], className: '', grades: [], preferences: { ...defaultPreferences },
   };
 }
 export function dateKey(date: Date): string {
@@ -158,7 +163,25 @@ export function validateData(value: unknown): PlannerData {
     cancelled.add(key);
   }
   if (!validText(value.className, 60)) return fail();
-  return value as PlannerData;
+  // Additive migration keeps all existing v1 plans and backups readable.
+  const grades = value.grades === undefined ? [] : value.grades;
+  if (!Array.isArray(grades) || grades.length > 10000) return fail();
+  for (const grade of grades) {
+    if (!record(grade) || !validText(grade.id, 80, true) || ids.has(grade.id)
+      || !validText(grade.categoryId, 80, true) || !categoryIds.has(grade.categoryId)
+      || !validText(grade.title, 100, true) || !validDate(grade.date) || !validText(grade.notes, 2000)
+      || typeof grade.value !== 'number' || !Number.isFinite(grade.value) || grade.value < 1 || grade.value > 6
+      || typeof grade.weight !== 'number' || !Number.isFinite(grade.weight) || grade.weight <= 0 || grade.weight > 100) return fail();
+    ids.add(grade.id);
+  }
+  if (value.preferences !== undefined && !record(value.preferences)) return fail();
+  const preferences = { ...defaultPreferences, ...(value.preferences as Partial<Preferences> | undefined) };
+  if (['showGrades', 'showStats', 'showCancelled', 'reduceMotion'].some(k => typeof preferences[k as keyof Preferences] !== 'boolean')
+    || !['day', 'week'].includes(preferences.timetableView) || !['day', 'week', 'month'].includes(preferences.calendarView)
+    || !Number.isInteger(preferences.gradeDecimals) || preferences.gradeDecimals < 0 || preferences.gradeDecimals > 4
+    || !Number.isFinite(preferences.targetGrade) || preferences.targetGrade < 1 || preferences.targetGrade > 6
+    || !Number.isInteger(preferences.lessonMinutes) || preferences.lessonMinutes < 15 || preferences.lessonMinutes > 90 || preferences.lessonMinutes % 5 !== 0) return fail();
+  return { ...value, grades, preferences } as PlannerData;
 }
 export function exportData(data: PlannerData): void {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });

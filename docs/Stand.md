@@ -1,47 +1,42 @@
 # Stand und Übergabe
 
-Stand: 2. Dezember 2026.
+Stand: 2. Dezember 2026, Version 0.2.0.
 
-## Bereitgestellt
+## Infrastruktur
 
-| Bereich | Stand |
-| --- | --- |
-| Webanwendung | https://notentracker-iota.vercel.app |
-| Quellcode | https://github.com/Vittischmidi/Notentracker |
-| Ausgelieferter App Commit | `8e0dca0f5e7191e77720e0de4a4341415158b501` |
-| Vercel Projekt | `notentracker`, `prj_T2PYAHm2pKUdAJRgSBaz1rtcRpEj` |
-| Vercel Team | `vittischmidis-projects`, `team_fDH8XOcamy3ZuH0Y25HwPYyh` |
-| Deployment | `dpl_9MRUip94t7PQyPZK4jX68AiUAdRy`, Production, READY |
-| Build auf Vercel | Erfolgreich, 31 Sekunden |
-| Supabase | Separates Projekt `Notentracker`, Referenz `tkgdkpiawkqsawmupgzc`, Organisation Vittorio; von der App nicht verwendet |
+* Anwendung: https://notentracker-iota.vercel.app
+* Repository: https://github.com/Vittischmidi/Notentracker
+* Vercel Projekt: `prj_T2PYAHm2pKUdAJRgSBaz1rtcRpEj`, Name `notentracker`.
+* Team: `team_fDH8XOcamy3ZuH0Y25HwPYyh`, `vittischmidis-projects`.
+* Separates Supabase Projekt: `tkgdkpiawkqsawmupgzc`, Organisation Vittorio. Die App nutzt es noch nicht.
 
-Die erste Testversion liegt auf der stabilen Produktionsadresse. Persönliche Daten bleiben lokal. Die zusätzliche technische Deploymentadresse hat einen eigenen Browserspeicher.
+Bereitstellungen erfolgen aus den geprüften Quelldateien direkt über Vercel. Die GitHub Login Connection fehlt dort noch; ein GitHub Push löst aktuell **kein automatisches Deployment** aus. Das bestehende Projekt später mit GitHub verbinden. Keine kostenpflichtigen Erweiterungen wurden aktiviert.
 
-Die Bereitstellung erfolgte direkt aus denselben Quelldateien wie der App Commit. Vercel konnte das GitHub Repository wegen einer fehlenden GitHub Login Connection noch nicht verbinden. **Änderungen auf GitHub lösen deshalb aktuell keine automatische Bereitstellung aus.** Für die spätere Automatisierung GitHub im Vercel Konto verbinden und das bestehende Projekt mit dem Repository verknüpfen. Bis dahin sind direkte Bereitstellungen möglich. Keine kostenpflichtigen Erweiterungen wurden aktiviert.
+Das lokale `.git` ist in dieser Arbeitsumgebung nicht vollständig beschreibbar. Änderungen werden über den verbundenen GitHub Zugriff versioniert. Vor GitHub Desktop Nutzung den lokalen Git Zustand prüfen oder das Repository in einen neuen Ordner klonen; vorhandene Quelldateien nicht überschreiben.
 
-## Geprüft
+## Aktuelle Umsetzung
 
-* Fünf Fachtests erfolgreich: wöchentliche Wiederholung, datumsbezogene Ausfälle, Monats-/Jahreswechsel, Schaltjahre, Überschneidungen und Importvalidierung.
-* Acht Browsertests erfolgreich in Chrome: Anlegen, Bearbeiten, Kopieren, Persistenz nach Neuladen, Ausfälle, Theme, Farben, Sicherungen, Klassenvorschau, Speicherfehler sowie vier Bildschirmbreiten.
-* Layouts bei 320, 390, 820 und 1366 Pixel Breite mit langen Titeln und gleichzeitigen Terminen geprüft. Kein horizontaler Seitenüberlauf; mobile Navigation bleibt sichtbar.
-* TypeScript Prüfung erfolgreich. Produktionsbuild auf Vercel erfolgreich. Online HTML über den Vercel Zugriff mit HTTP 200 bestätigt.
-* In der abgefragten ersten Fünfminutenperiode keine Error-/Fatal-Einträge in Vercel Runtime Logs. Das ist kein Ersatz für Tests im Browser; die App führt ihre Planerlogik auf dem Gerät aus.
+* Kompakter Stundenplan mit Tag-/Wochenwechsel, fünf Schultagen und Zeitmarkierung. Mobil ganze Woche in Tagesgruppen; ab 380 Pixeln zwei Gruppen nebeneinander. Die Tagesansicht bleibt breit und gut lesbar.
+* Start-/Endzeiten in Fünfminutenschritten. Anzahl Lektionen × Standarddauer ergibt das Ende. Standard 45 Minuten. Historische Zeiten bleiben beim Bearbeiten verfügbar.
+* Fachauswahl statt Pflichtnamen, neue Fächer mit automatischer Farbe. Optionales Thema, Lehrperson, Zimmer und Notizen. Kopieren und datumsbezogene Ausfälle.
+* Kalender zeigt ausschliesslich Prüfungen. Home zeigt Uhrzeit, Datum, nächsten Eintrag mit Raum, Tagesplan und ausblendbare Fachschnitte.
+* Schweizer Noten von 1 bis 6 pro Fach mit Datum, Gewicht, Verlauf, Bearbeiten und Löschen. Gewichtete Durchschnitte ohne Zwischenrundung. Rechner mit anpassbarem linearem Punkteschlüssel, Durchschnitt und benötigter nächster Note.
+* Zusätzliche funktionierende Einstellungen für Dashboard, Standardansichten, Lektionsdauer, Notenziel, Dezimalstellen, Ausfälle und reduzierte Bewegung.
 
-Die automatisierten Interaktionstests liefen lokal. Ein direkter Browserzugriff auf die Onlineadresse aus der Testumgebung wurde durch deren Netzwerkfreigaben blockiert. Reale Handy-, Safari- und iPad Tests sind noch offen. Unter Windows gab es beim parallelen beziehungsweise erneuten lokalen Build Dateizugriffsfehler in generierten `.next` Unterordnern. Die Quelldateien bestanden die Typprüfung und den sauberen Vercel Build.
+## Datenmodell und Migration
 
-## Entscheidungen für die Weiterarbeit
+`notentracker.planner.v1` und die Datenversion bleiben unverändert. `validateData` ergänzt in alten Plänen fehlende `grades` und `preferences`; vorhandene Lektionen, Termine, Ausfälle, Kategorien und Klassenname bleiben erhalten. JSON Sicherungen enthalten jetzt auch Noten und Einstellungen. Keine Cloud-Synchronisation und keine Konten. Klassenfunktionen bleiben Vorschau.
 
-* Design 1 bleibt: dunkles Grün, helle Flächen, Fachfarben. Mobile zuerst. Nur kleine Klick- und Ansichtswechselanimationen; reduzierte Bewegung wird respektiert.
-* Keine Anmeldung und keine Notenberechnung in dieser Phase. Konto und Klassenfunktionen sind deutlich als Vorschau gekennzeichnet.
-* Wochenplan Montag bis Freitag. Jede Woche gleich. Farben gelten pro Kategorie. Lehrer, Zimmer und Notizen sind optional.
-* Ausfälle betreffen genau eine Lektion an einem Datum. Änderungen der Wochenlektion gelten dagegen für alle Wochen. Es gibt noch keine Semester- oder Feriengrenzen.
-* Lokale Speicherung ist hinter `lib/use-planner.ts` getrennt. Fachlogik und Validierung liegen in `lib/planner.ts`. Diese Trennung für eine spätere sichere Backendanbindung beibehalten.
-* Die bestehende Supabase Migration ist ein früher Entwurf. Vor Anschluss an die App das vollständige aktuelle Modell abbilden und RLS mit mehreren Konten testen. Keine anonym frei beschreibbaren gemeinsamen Tabellen aktivieren.
-* Alle Klassenmitglieder sollen später den gemeinsamen Stundenplan ändern dürfen. Private Ergänzungen bleiben getrennt. Einladung und Synchronisation erst nach sicheren Konten beziehungsweise geklärter Geräteidentität.
-* Regelmässige JSON Sicherung bleibt nötig, solange nur im Browser gespeichert wird.
+Berechnung: `lib/grades.ts`. Fachlogik/Migration: `lib/planner.ts`. Speicherung: `lib/use-planner.ts`. Ansichten: `components/`. Diese Trennung bei künftigen Erweiterungen beibehalten.
 
-Das lokale Git Verzeichnis konnte initialisiert werden; weitere Schreibzugriffe auf `.git` waren in dieser Arbeitsumgebung gesperrt. Die versionierten Änderungen wurden deshalb über den verbundenen GitHub Zugriff gespeichert. Vor einer späteren Arbeit mit GitHub Desktop den lokalen Git Zustand prüfen oder das vollständige Repository in einen neuen Ordner klonen. Vorhandene Quelldateien dabei nicht überschreiben.
+Der Punkteschlüssel ist standardmässig `1 + 5 × erreichte Punkte / maximale Punkte`. Der separate Rechner unterstützt andere lineare sowie umgekehrte Skalen und eine Schwelle für die volle Note. Nichtlineare Schulschlüssel, Semestergewichtungen und Abschluss-/Promotionsregeln benötigen eine eigene fachliche Definition. Die Notenliste selbst verwendet die Schweizer Skala 1 bis 6. Es wird mit JavaScript Zahlen gerechnet; nur die Ausgabe wird formatiert.
 
-## Nächster sinnvoller Schritt
+## Verifikation
 
-Vittorio trägt einen echten Wochenplan ein und prüft Hinzufügen, Kopieren, Tageswechsel und Ausfälle auf dem Handy. Danach gezielt die Bedienung nachbessern. Erst anschliessend die Konten-/Klassenphase beginnen. Bedienung und lokale Startbefehle stehen in README.md.
+Sieben Fachtests und zehn Chrome Browsertests prüfen alte Datenmigration, ungültige Importe, Notenberechnungen, Datum/Wiederholungen/Ausfälle, Speicherung, Zeitwahl, automatische Dauer, neue Kategorien, Kalenderfilterung, Noteneingabe/-bearbeitung/-löschung, Rechner, Einstellungen und Sicherungen. Layouts werden mit langen Titeln und Überschneidungen bei 320, 390, 820 und 1366 Pixeln geprüft. Zusätzlich gefüllte Wochenpläne und ein Notendiagramm visuell geprüft.
+
+Die Interaktionstests laufen lokal in isolierten Browserprofilen. Reale Safari-/iPad Tests sind noch offen. Direkte externe Browserzugriffe aus der Testumgebung sind eingeschränkt; den Online HTML Status kann der Vercel Zugriff prüfen. Unter Windows für Tests zuerst einen separaten Entwicklungsserver starten. Lokale Builds können bei gesperrten generierten `.next` Ordnern scheitern; ein sauberer Vercel Build ist der Freigabecheck.
+
+## Nächste Phase
+
+Zuerst echte Wochenpläne und Noten mit Vittorio erproben. Danach konkrete Schulschlüssel, Semester- und Feriengrenzen definieren. Für Konten/Klassen die vorbereitete Supabase Migration an das vollständige Modell anpassen und die Zugriffsrechte mit zwei Klassenmitgliedern sowie einer fremden Person prüfen. Alle Klassenmitglieder sollen den gemeinsamen Stundenplan bearbeiten können; persönliche Ergänzungen bleiben getrennt. Keine anonym frei beschreibbare gemeinsame Datenbank aktivieren.

@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useRef, type ReactNode } from 'react';
-export type IconName = 'home' | 'calendar' | 'schedule' | 'settings' | 'plus' | 'left' | 'right' | 'close' | 'clock' | 'pin' | 'user' | 'class' | 'edit' | 'trash' | 'check' | 'download';
+export type IconName = 'home' | 'calendar' | 'schedule' | 'settings' | 'plus' | 'left' | 'right' | 'close' | 'clock' | 'pin' | 'user' | 'class' | 'edit' | 'trash' | 'check' | 'download' | 'grades';
 const paths: Record<IconName, string> = {
+  grades: 'M4 3v18h17M8 16l4-5 4 2 5-7',
   home: 'M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',
   calendar: 'M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM7 2v4m10-4v4M3 10h18',
   schedule: 'M4 4h16v16H4zM4 9h16M9 4v16M14 9v11M4 14h16',

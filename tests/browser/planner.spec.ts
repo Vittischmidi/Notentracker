@@ -14,33 +14,32 @@ test('mobile lesson, dated cancellation, exam editing and persistence', async ({
   await navigate(page, 'Stundenplan');
   await page.getByRole('button', { name: 'Lektion hinzufügen', exact: true }).first().click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Bezeichnung').fill('Mathematik Bruchrechnen');
+  await dialog.getByLabel('Thema (optional)').fill('Mathematik Bruchrechnen');
   await dialog.getByLabel('Wochentag').selectOption('2');
-  await dialog.getByLabel('Beginn').fill('10:00');
-  await dialog.getByLabel('Ende', { exact: true }).fill('10:45');
+  await dialog.getByLabel('Beginn').selectOption('10:00');
   await dialog.getByLabel('Lehrperson').fill('Frau Muster');
   await dialog.getByLabel('Zimmer oder Ort').fill('B204');
   await dialog.getByLabel('Notizen').fill('Buch und Taschenrechner mitnehmen.');
   await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(dialog).not.toBeVisible();
   await expect(page.locator('.week-picker button')).toHaveCount(5);
-  await expect(page.locator('.now-line')).toHaveCount(1);
-  await expect(page.locator('.now-line')).toHaveAttribute('aria-label', 'Aktuelle Zeit 10:15');
+  await expect(page.locator('[aria-label="Aktuelle Zeit 10:15"]')).toHaveCount(1);
+  await expect(page.locator('[aria-label="Aktuelle Zeit 10:15"]')).toHaveAttribute('aria-label', 'Aktuelle Zeit 10:15');
   await page.getByRole('button', { name: 'Mathematik Bruchrechnen, 10:00 bis 10:45', exact: true }).click();
   await expect(dialog.getByText('Frau Muster', { exact: true })).toBeVisible();
   await expect(dialog.getByText('B204', { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: 'An diesem Tag ausgefallen' }).click();
   await expect(dialog.getByText('Ausgefallen', { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: 'Schliessen', exact: true }).click();
+  await page.getByRole('button', { name: 'Woche', exact: true }).click();
   await page.getByRole('button', { name: 'Nächster Zeitraum' }).click();
   await expect(page.getByRole('button', { name: 'Mathematik Bruchrechnen, 10:00 bis 10:45', exact: true })).toBeVisible();
-  await expect(page.locator('.now-line')).toHaveCount(0);
+  await expect(page.locator('[aria-label="Aktuelle Zeit 10:15"]')).toHaveCount(0);
   await navigate(page, 'Kalender');
-  await page.getByRole('button', { name: 'Termin hinzufügen', exact: true }).first().click();
-  await dialog.getByRole('button', { name: 'Prüfung', exact: true }).click();
+  await page.getByRole('button', { name: 'Prüfung hinzufügen', exact: true }).first().click();
   await dialog.getByLabel('Bezeichnung').fill('Bruchrechnen Test');
-  await dialog.getByLabel('Beginn').fill('11:00');
-  await dialog.getByLabel('Ende', { exact: true }).fill('11:45');
+  await dialog.getByLabel('Beginn').selectOption('11:00');
+  await dialog.getByLabel('Ende', { exact: true }).selectOption('11:45');
   await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
   await page.locator('.month-agenda').getByRole('button', { name: /Bruchrechnen Test/ }).click();
   await dialog.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
@@ -49,7 +48,7 @@ test('mobile lesson, dated cancellation, exam editing and persistence', async ({
   await expect(dialog.getByText('A105', { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: 'Schliessen', exact: true }).click();
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Bruchrechnen Test' })).toBeVisible();
+  await expect(page.locator('.up-next')).toContainText('Bruchrechnen Test');
   await navigate(page, 'Kalender');
   for (const mode of ['Tag', 'Woche', 'Monat']) {
     await page.getByRole('button', { name: mode, exact: true }).click();
@@ -100,9 +99,10 @@ for (const width of [320, 390, 820, 1366]) {
       data.lessons.push({ id: `lesson-${weekday}`, categoryId: `subject-${weekday - 1}`, title: 'Eine ausführliche Lektion mit einem sehr langen Titel zum Testen', weekday, start: '10:00', end: '11:00', teacher: 'Frau Beispiel mit einem langen Namen', room: 'Schulhaus B, Raum 204', notes: '' });
     }
     data.appointments.push({ id: 'exam', categoryId: 'subject-2', title: 'Englischprüfung mit einem ausführlichen Titel', date: '2026-12-01', start: '10:15', end: '11:15', kind: 'exam', teacher: '', room: 'A105', notes: '' });
+    data.appointments.push({ ...data.appointments[0], id: 'exam-2', title: 'Zweite Prüfung', start: '10:30', end: '11:30' });
     await page.addInitScript(({ key, data }) => localStorage.setItem(key, JSON.stringify(data)), { key: STORAGE_KEY, data });
     await page.goto('/');
-    for (const name of ['Home', 'Stundenplan', 'Kalender', 'Einstellungen']) {
+    for (const name of ['Home', 'Stundenplan', 'Kalender', 'Noten', 'Einstellungen']) {
       await navigate(page, name);
       await page.waitForTimeout(250);
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -121,7 +121,7 @@ for (const width of [320, 390, 820, 1366]) {
     const a = (await blocks.nth(0).boundingBox())!;
     const b = (await blocks.nth(1).boundingBox())!;
     expect(a.x + a.width).toBeLessThanOrEqual(b.x);
-    await expect(page.locator('.now-line')).toHaveCount(1);
+    await expect(page.locator('[aria-label="Aktuelle Zeit 10:15"]')).toHaveCount(1);
     await page.screenshot({ path: `test-results/Tag-${width}.png`, fullPage: true });
   });
 }
@@ -130,11 +130,11 @@ test('storage failure keeps the entered lesson and displays an error', async ({ 
   await page.goto('/');
   await navigate(page, 'Stundenplan');
   await page.getByRole('button', { name: 'Lektion hinzufügen', exact: true }).first().click();
-  await page.getByLabel('Bezeichnung').fill('Bleibt erhalten');
+  await page.getByLabel('Thema (optional)').fill('Bleibt erhalten');
   await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('Quota exceeded', 'QuotaExceededError'); }; });
   await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Gerätespeicher ist voll');
-  await expect(page.getByLabel('Bezeichnung')).toHaveValue('Bleibt erhalten');
+  await expect(page.getByLabel('Thema (optional)')).toHaveValue('Bleibt erhalten');
 });
 
 test('copying a lesson preserves the original and creates a new weekday', async ({ page }) => {

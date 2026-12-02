@@ -66,10 +66,10 @@ function TimeGrid({ dates, entries, data, now, open, mobileDay, focusDate }: {
 }
 export function CalendarView({ data, now, timetable, open, add, showClass }: {
   data: PlannerData; now: Date; timetable: boolean; open: (entry: Occurrence) => void;
-  add: (date: string, kind: 'lesson' | 'event') => void; showClass: () => void;
+  add: (date: string, kind: 'lesson' | 'exam') => void; showClass: () => void;
 }) {
   const [selected, setSelected] = useState(dateKey(now));
-  const [view, setView] = useState<'day' | 'week' | 'month'>(timetable ? 'week' : 'month');
+  const [view, setView] = useState<'day' | 'week' | 'month'>(timetable ? data.preferences.timetableView : data.preferences.calendarView);
   const [compact, setCompact] = useState(false);
   useEffect(() => {
     const media = window.matchMedia('(max-width: 700px)');
@@ -80,35 +80,62 @@ export function CalendarView({ data, now, timetable, open, add, showClass }: {
   const start = weekStart(selected);
   const week = Array.from({ length: timetable ? 5 : 7 }, (_, i) => moveDate(start, i));
   const focus = timetable && !week.includes(selected) ? week[0] : selected;
-  const onlyDay = view === 'day' || (compact && view === 'week');
+  const onlyDay = view === 'day' || (!timetable && compact && view === 'week');
   const shownDates = onlyDay ? [focus] : week;
-  const occurrences = shownDates.flatMap(d => occursOn(data, d)).filter(e => !timetable || e.kind === 'lesson');
+  const examEntries = (date: string) => occursOn(data, date).filter(e => e.kind === 'exam');
+  const occurrences = shownDates.flatMap(d => occursOn(data, d)).filter(e => timetable ? e.kind === 'lesson' : e.kind === 'exam');
   const title = view === 'month'
     ? parseDate(selected).toLocaleDateString('de-CH', { month: 'long', year: 'numeric' })
     : view === 'day' ? readableDate(focus, true) : readableDate(week[0], true) + ' – ' + readableDate(week[week.length - 1], true);
   function navigate(direction: number) {
-    setSelected(view === 'month' ? moveMonth(selected, direction) : moveDate(focus, direction * (view === 'day' ? 1 : 7)));
+    let next = view === 'month' ? moveMonth(selected, direction) : moveDate(focus, direction * (view === 'day' ? 1 : 7));
+    if (timetable && view === 'day') while ([0, 6].includes(parseDate(next).getDay())) next = moveDate(next, direction);
+    setSelected(next);
   }
   return <section className="calendar-view">
     {timetable && <button className="class-link" onClick={showClass}><span className="class-icon"><Icon name="class" /></span><span><strong>{data.className || 'Meine Klasse'}</strong><small>Klassenverknüpfung · Vorschau</small></span><Icon name="right" size={17} /></button>}
     <div className="calendar-toolbar">
       <div className="date-controls"><button className="icon-button" aria-label="Vorheriger Zeitraum" onClick={() => navigate(-1)}><Icon name="left" /></button><strong>{title}</strong><button className="icon-button" aria-label="Nächster Zeitraum" onClick={() => navigate(1)}><Icon name="right" /></button></div>
-      <div className="view-controls"><button onClick={() => setSelected(dateKey(now))}>Heute</button>{!timetable && <div className="segmented" aria-label="Kalenderansicht">{(['day', 'week', 'month'] as const).map((mode, i) => <button key={mode} aria-pressed={view === mode} onClick={() => setView(mode)}>{['Tag', 'Woche', 'Monat'][i]}</button>)}</div>}</div>
+      <div className="view-controls"><button onClick={() => setSelected(dateKey(now))}>Heute</button><div className="segmented" aria-label={timetable ? 'Stundenplanansicht' : 'Kalenderansicht'}>{(['day', 'week', 'month'] as const).filter(mode => !timetable || mode !== 'month').map((mode, i) => <button key={mode} aria-pressed={view === mode} onClick={() => setView(mode)}>{['Tag', 'Woche', 'Monat'][i]}</button>)}</div></div>
     </div>
-    {(view === 'week' || timetable) && compact && <div className="week-picker" style={{ '--days': week.length } as CSSProperties}>{week.map(d => <button key={d} aria-pressed={d === focus} onClick={() => setSelected(d)}><small>{weekdays[(parseDate(d).getDay() + 6) % 7].slice(0, 2)}</small><b>{parseDate(d).getDate()}</b><i className={d === dateKey(now) ? 'today-dot' : ''} /></button>)}</div>}
-    {view === 'month' ? <div className="month-and-agenda">
+    {((timetable && view === 'day') || (!timetable && view === 'week' && compact)) && <div className="week-picker" style={{ '--days': week.length } as CSSProperties}>{week.map(d => <button key={d} aria-pressed={d === focus} onClick={() => setSelected(d)}><small>{weekdays[(parseDate(d).getDay() + 6) % 7].slice(0, 2)}</small><b>{parseDate(d).getDate()}</b><i className={d === dateKey(now) ? 'today-dot' : ''} /></button>)}</div>}
+    {!timetable && <p className="hint calendar-hint">Nur Prüfungen · Lektionen findest du im Stundenplan.</p>}
+    {timetable ? <CompactTimetable dates={shownDates} data={data} now={now} open={open} week={view === 'week'} /> : view === 'month' ? <div className="month-and-agenda">
       <div className="month-grid">
         {weekdays.map(day => <span className="month-weekday" key={day}>{day.slice(0, 2)}</span>)}
         {monthDays(selected).map(day => {
-          const entries = occursOn(data, day);
+          const entries = examEntries(day);
           return <button key={day} className={'month-day ' + (day.slice(0, 7) !== selected.slice(0, 7) ? 'other-month ' : '') + (day === dateKey(now) ? 'today ' : '')} aria-pressed={day === selected} aria-label={readableDate(day) + ', ' + entries.length + ' Einträge'} onClick={() => setSelected(day)}>
             <span className="day-number">{parseDate(day).getDate()}</span>
             <span className="month-event-list">{entries.slice(0, 2).map(entry => <span key={entry.key} className={'month-event ' + (entry.cancelled ? 'cancelled' : '')} style={categoryStyle(data.categories.find(c => c.id === entry.categoryId))}><i /> <span>{entry.title}</span></span>)}{entries.length > 2 && <small className="more-events">+{entries.length - 2}</small>}</span>
           </button>;
         })}
       </div>
-      <div className="month-agenda"><div className="section-title"><h2>{readableDate(selected, true)}</h2><button className="icon-button" aria-label="Termin am ausgewählten Tag hinzufügen" onClick={() => add(selected, 'event')}><Icon name="plus" /></button></div><Agenda data={data} entries={occursOn(data, selected)} open={open} /></div>
+      <div className="month-agenda"><div className="section-title"><h2>{readableDate(selected, true)}</h2><button className="icon-button" aria-label="Prüfung am ausgewählten Tag hinzufügen" onClick={() => add(selected, 'exam')}><Icon name="plus" /></button></div><Agenda data={data} entries={examEntries(selected)} open={open} empty="Keine Prüfung an diesem Tag." /></div>
     </div> : <TimeGrid dates={shownDates} entries={occurrences} data={data} now={now} open={open} mobileDay={onlyDay} focusDate={focus} />}
-    <button className="primary calendar-add" onClick={() => add(focus, timetable ? 'lesson' : 'event')}><Icon name="plus" size={17} />{timetable ? 'Lektion hinzufügen' : 'Termin hinzufügen'}</button>
+    <button className="primary calendar-add" onClick={() => add(focus, timetable ? 'lesson' : 'exam')}><Icon name="plus" size={17} />{timetable ? 'Lektion hinzufügen' : 'Prüfung hinzufügen'}</button>
   </section>;
+}
+function CompactTimetable({ dates, data, now, open, week }: { dates: string[]; data: PlannerData; now: Date; open: (entry: Occurrence) => void; week: boolean }) {
+  const today = dateKey(now), current = now.getHours() * 60 + now.getMinutes();
+  return <div className={'compact-timetable ' + (week ? 'whole-week' : 'single-day')}>
+    {dates.map(date => {
+      const entries = occursOn(data, date).filter(e => e.kind === 'lesson' && (data.preferences.showCancelled || !e.cancelled));
+      const active = entries.some(e => minutes(e.start) <= current && minutes(e.end) > current);
+      const gapIndex = date === today && !active ? entries.findIndex(e => minutes(e.start) > current) : -2;
+      const marker = <div className="compact-now" aria-label={'Aktuelle Zeit ' + clock(current)}><i /><span>{clock(current)} · Jetzt</span></div>;
+      return <article className={'compact-day ' + (date === today ? 'today-column' : '')} key={date}>
+        <header><h2>{weekdays[(parseDate(date).getDay() + 6) % 7]}</h2><span>{readableDate(date, true)}</span></header>
+        {!entries.length && <p className="hint timetable-empty">Noch keine Lektionen</p>}
+        {entries.map((entry, index) => {
+          const running = date === today && minutes(entry.start) <= current && minutes(entry.end) > current;
+          return <div key={entry.key}>{gapIndex === index && marker}<button className={'compact-lesson ' + (entry.cancelled ? 'cancelled ' : '') + (running ? 'running' : '')} style={categoryStyle(data.categories.find(c => c.id === entry.categoryId))} onClick={() => open(entry)} aria-label={entry.title + ', ' + entry.start + ' bis ' + entry.end + (entry.cancelled ? ', ausgefallen' : '')}>
+            <span className="lesson-time">{entry.start}<small>{entry.end}</small></span><span className="lesson-info"><strong>{entry.title}</strong><small>{entry.cancelled ? 'Ausgefallen' : [entry.room, entry.teacher].filter(Boolean).join(' · ') || 'Details öffnen'}</small></span>
+            {running && <span className="lesson-position" style={{ top: (current - minutes(entry.start)) / (minutes(entry.end) - minutes(entry.start)) * 100 + '%' }} aria-label={'Aktuelle Zeit ' + clock(current)} />}
+          </button></div>;
+        })}
+        {gapIndex === -1 && marker}
+      </article>;
+    })}
+  </div>;
 }

@@ -1,6 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initialData, dateKey, moveDate, weekStart, monthDays, moveMonth, occursOn, layoutEvents, validateData } from '../lib/planner.ts';
+import { average, pointsGrade, requiredGrade } from '../lib/grades.ts';
+
+test('Legacy plans migrate without losing lessons; malformed grades and preferences are rejected', () => {
+  const old = initialData(); delete old.grades; delete old.preferences;
+  const migrated = validateData(old);
+  assert.deepEqual(migrated.grades, []);
+  assert.equal(migrated.preferences.lessonMinutes, 45);
+  assert.equal(migrated.categories.length, old.categories.length);
+  assert.throws(() => validateData({ ...migrated, preferences: { ...migrated.preferences, showGrades: 'yes' } }));
+  assert.throws(() => validateData({ ...migrated, grades: [{ id: 'x', categoryId: 'subject-0', title: 'Test', date: '2026-12-01', value: 7, weight: 1, notes: '' }] }));
+});
+test('Grade maths uses full precision, weights and configurable linear scales', () => {
+  assert.equal(average([{ value: 5, weight: 2 }, { value: 4, weight: 1 }]), 14 / 3);
+  assert.equal(pointsGrade(24, 30), 5);
+  assert.equal(pointsGrade(80, 100, 1, 6, 80), 6);
+  assert.equal(pointsGrade(30, 30, 6, 1), 1);
+  assert.equal(pointsGrade(24, 30, 0, 100), 80);
+  assert.equal(requiredGrade([{ value: 4, weight: 2 }], 4.5, 1), 5.5);
+  assert.equal(requiredGrade([], 5, 1), 5);
+  assert.equal(average([]), null);
+  assert.equal(pointsGrade(1, 0), null);
+  assert.equal(pointsGrade(31, 30), null);
+  assert.equal(average([{ value: 4, weight: 0 }]), null);
+  assert.equal(requiredGrade([], 4, 0), null);
+});
 
 const lesson = {
   id: 'math', categoryId: 'subject-0', title: 'Mathematik', weekday: 1,

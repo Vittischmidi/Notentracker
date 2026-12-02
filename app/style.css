@@ -67,7 +67,7 @@ h3 { font-weight: 600; }
 @keyframes appear { from { opacity: .4; transform: translateY(5px); } to { opacity: 1; transform: none; } }
 .bottom-nav {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 7px 7px calc(7px + env(safe-area-inset-bottom));
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 7px 5px calc(7px + env(safe-area-inset-bottom));
   background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -4px 24px #18342608;
 }
 .bottom-nav button { border: 0; background: transparent; display: flex; flex-direction: column; gap: 5px; padding: 7px 0; border-radius: 13px; min-width: 0; color: var(--muted); }
@@ -253,3 +253,62 @@ dd { margin: 0; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) {
   *, *:before, *:after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+/* Compact planning and grades */
+.bottom-nav button span { font-size: 9px; }
+.calendar-hint { margin: -2px 0 12px; }
+.duration-preview { background: var(--green-soft); padding: 12px; border-radius: 9px; color: var(--green); font-size: 14px; }
+.compact-timetable { display: grid; gap: 10px; }
+.compact-day { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; min-width: 0; }
+.compact-day > header { display: flex; justify-content: space-between; align-items: center; gap: 7px; margin-bottom: 10px; }
+.compact-day > header h2 { font-size: 14px; }.compact-day > header > span { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.today-column { border-color: color-mix(in srgb, var(--green) 45%, var(--line)); }.today-column > header h2 { color: var(--green); }
+.compact-lesson { position: relative; width: 100%; text-align: left; justify-content: flex-start; gap: 12px; margin: 3px 0; min-height: 52px; padding: 8px 10px; border: 0; border-left: 3px solid var(--subject); border-radius: 8px; background: color-mix(in srgb, var(--subject) 10%, var(--surface)); }
+.compact-lesson:hover { background: color-mix(in srgb, var(--subject) 20%, var(--surface)); }
+.lesson-time { flex: none; font-size: 12px; }.lesson-time small { display: block; font-size: 10px; margin-top: 3px; color: var(--muted); }
+.lesson-info { min-width: 0; flex: 1; }.lesson-info strong { display: block; font-size: 13px; overflow-wrap: anywhere; }.lesson-info small { display: block; font-size: 11px; margin-top: 4px; color: var(--muted); overflow-wrap: anywhere; }
+.lesson-position { position: absolute; left: -6px; width: 9px; height: 9px; border-radius: 50%; background: #c65440; transform: translateY(-50%); box-shadow: 0 0 0 3px var(--surface); }
+.running { outline: 1px solid #c6544066; }
+.compact-now { display: flex; gap: 6px; align-items: center; margin: 8px 0; color: #ba503d; font-size: 10px; }.compact-now i { height: 1px; background: #c65440; flex: 1; }
+.timetable-empty { padding: 8px 0; }
+.whole-week { grid-template-columns: 1fr; }.whole-week .compact-day { padding: 10px; }
+.clock-card .dashboard-clock { display: block; font-size: clamp(46px, 8vw, 64px); font-weight: 550; letter-spacing: -.06em; line-height: 1.1; margin: 10px 0; }
+.clock-card .up-next { background: #ffffff10; border: 1px solid #ffffff25; color: #f2faee; width: 100%; justify-content: space-between; text-align: left; padding: 10px 12px; margin-top: 3px; }
+.up-next > span { min-width: 0; }.up-next strong { display: block; font-size: 14px; margin: 4px 0; overflow-wrap: anywhere; }.up-next small { display: block; font-size: 10px; color: #c7dfcd; overflow-wrap: anywhere; }
+.summary-subjects { max-height: 220px; overflow: auto; }.summary-subjects button { width: 100%; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; justify-content: flex-start; text-align: left; padding: 10px 0; }.summary-subjects button > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }.summary-subjects small { display: block; color: var(--muted); font-size: 10px; margin-top: 4px; }.summary-subjects strong { font-size: 20px; font-weight: 550; }
+.subject-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--subject); flex: none; }
+.grades-tabs { width: fit-content; margin-bottom: 18px; }.grades-tabs button { padding: 8px 15px; }
+.grade-toolbar { display: flex; align-items: end; gap: 12px; margin-bottom: 16px; }.grade-toolbar > label { flex: 1; }.grade-toolbar button { height: 43px; padding-inline: 10px; font-size: 12px; flex: none; }
+.grade-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }.grade-metrics .stat-card { padding: 13px 10px; }.grade-metrics .stat-card strong { font-size: 25px; margin-top: 9px; }.grade-metrics .stat-card span { margin-top: 0; font-size: 10px; min-height: 27px; }.target-card { background: var(--green-soft); }
+.grade-columns { display: grid; gap: 16px; }.grade-chart { width: 100%; height: auto; display: block; max-height: 280px; margin: 15px 0 5px; }.grade-chart text { fill: var(--muted); font-size: 10px; }
+.grade-columns .small-tag { max-width: 45%; overflow-wrap: anywhere; }
+.grade-list { max-height: 440px; overflow: auto; }.grade-list button { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; width: 100%; text-align: left; padding: 12px 0; }.grade-list button > span { min-width: 0; flex: 1; }.grade-list strong { display: block; overflow-wrap: anywhere; font-size: 13px; }.grade-list small { display: block; color: var(--muted); font-size: 11px; margin-top: 5px; }.grade-list b { font-size: 20px; font-weight: 550; }
+.calculator { max-width: 800px; }.calculator-modes { display: flex; gap: 7px; margin: 16px 0 22px; flex-wrap: wrap; }.calculator-modes button { flex: 1; min-width: 75px; font-size: 12px; padding: 10px 7px; }.calculator-modes button[aria-pressed="true"] { background: var(--green-soft); border-color: var(--green); }
+.calculator-row { display: grid; grid-template-columns: 1fr 1fr 35px; gap: 8px; align-items: end; }.calculator-row .icon-button { width: 35px; }
+.calculator-result { background: var(--green-soft); border-radius: 13px; margin-top: 22px; padding: 19px; display: grid; gap: 9px; }.calculator-result > span { font-size: 12px; }.calculator-result output { font-size: 38px; letter-spacing: -.04em; overflow-wrap: anywhere; }.calculator-result small { color: var(--muted); line-height: 1.5; }
+.calculator summary { cursor: pointer; padding: 10px 0; color: var(--green); font-size: 13px; }.calculator details > .entry-form { padding-top: 10px; }
+.preferences-card h2 { margin-bottom: 17px; }.toggle-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 12px; }.toggle-row input { width: 19px; height: 19px; padding: 0; flex: none; accent-color: var(--green); }
+[data-reduce-motion="true"] *, [data-reduce-motion="true"] *:before, [data-reduce-motion="true"] *:after { animation: none !important; transition: none !important; }
+@media (min-width: 540px) { .whole-week { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1051px) {
+  .whole-week { grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: start; }
+  .whole-week .compact-day > header { align-items: flex-start; flex-direction: column; }
+  .whole-week .compact-lesson { gap: 6px; padding: 8px 5px; }.whole-week .lesson-info strong { font-size: 11px; }.whole-week .lesson-info small { font-size: 10px; }.whole-week .lesson-time { font-size: 10px; }
+  .single-day { max-width: 750px; }.grade-columns { grid-template-columns: 1.2fr 1fr; }.grade-list { max-height: calc(100dvh - 430px); }.summary-subjects { max-height: max(110px, calc(100dvh - 510px)); }
+  .home-grid:not(:has(.stats-grid)) .clock-card { grid-column: 1 / -1; }.home-grid:not(:has(.grade-summary)) .today-card { grid-column: 1 / -1; }
+}
+@media (max-width: 700px) {
+  .page-schedule .page-heading { margin-bottom: 13px; }
+  .page-schedule .class-link { padding: 6px 10px; margin-bottom: 9px; }
+  .page-schedule .class-icon { padding: 5px; }
+  .page-schedule .week-picker button { padding: 5px 3px 2px; gap: 3px; }
+  .page-schedule .week-picker { margin-bottom: 8px; }
+  .compact-lesson { min-height: 44px; padding: 6px 9px; margin: 2px 0; }
+  .lesson-info small { font-size: 10px; margin-top: 3px; }
+  .compact-day { padding: 10px; }
+  .whole-week .compact-day > header { align-items: flex-start; flex-direction: column; gap: 3px; }
+  .whole-week .compact-lesson { gap: 6px; padding: 6px; }
+  .whole-week .lesson-info strong { font-size: 11px; }
+  .whole-week .lesson-info small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .whole-week .lesson-time { font-size: 10px; }
+}
+@media (min-width: 380px) and (max-width: 700px) { .whole-week { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }

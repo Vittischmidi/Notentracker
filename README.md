@@ -1,42 +1,56 @@
 # Notentracker
 
-Ein persönlicher Schulplaner mit Home, Kalender und Stundenplan. Die Oberfläche ist zuerst für das Handy gestaltet und passt sich an Tablet und Laptop an.
+Mobiler Schulplaner mit Stundenplan, Prüfungen, Notenverlauf und Notenrechner.
 
 **Online:** https://notentracker-iota.vercel.app
 
-Verwende möglichst immer diese Adresse, damit du im selben lokalen Browserspeicher bleibst. Aktueller Stand und technische Übergabe: [docs/Stand.md](docs/Stand.md).
+## Stundenplan
 
-## Benutzen
+Zwischen **Tag** und **Woche** wechseln. Kompakte Lektionen ersetzen das lange Stundenraster. Montag bis Freitag, jede Woche gleich. Auf dem Handy bleibt die Navigation unten sichtbar. Der rote Punkt markiert die aktuelle Position innerhalb einer Lektion; in Pausen erscheint eine Zeitmarkierung zwischen den Einträgen.
 
-1. Im **Stundenplan** eine Lektion hinzufügen. Wochentag, Zeit, Fachfarbe, Lehrperson, Zimmer und Notizen festlegen. Der Wochenplan wiederholt sich von Montag bis Freitag.
-2. Eine Lektion öffnen und bei Bedarf **An diesem Tag ausgefallen** wählen. Das betrifft nur dieses Datum und lässt sich zurücknehmen.
-3. Im **Kalender** zwischen Tag, Woche und Monat wechseln. Termine und Prüfungen hinzufügen, öffnen, bearbeiten oder löschen. Der Kalender enthält automatisch die Wochenlektionen.
-4. Unter **Einstellungen** Fächer, Farben und das helle oder dunkle Erscheinungsbild anpassen. **Sicherung exportieren** speichert den Plan als JSON. Ein Import ersetzt nach Bestätigung den aktuellen Plan.
+Beim Hinzufügen ein Fach auswählen. Ein eigener Titel ist optional. **Andere** legt ein neues Fach mit automatisch zugeteilter Farbe an. Startzeiten sind in Fünfminutenschritten auswählbar. Die Anzahl Lektionen berechnet das Ende automatisch: standardmässig 45, 90, 135 Minuten usw. Eigene Dauer ist ebenfalls möglich. Einträge über Mitternacht werden nicht gespeichert. Lehrperson, Zimmer und Notizen bleiben optional.
 
-Die mobile Wochenansicht zeigt einen ausgewählten Tag mit einer Tagesauswahl darüber. Die Navigation bleibt unten sichtbar. Auf grösseren Bildschirmen erscheinen die Tage nebeneinander. Der rote Zeitzeiger markiert die aktuelle Uhrzeit ausschliesslich am heutigen Tag und aktualisiert sich alle 15 Sekunden. Der Zeitbereich wächst bei frühen oder späten Terminen mit.
+**Als neuen Eintrag übernehmen** kopiert Angaben in ein neues Formular. **An diesem Tag ausgefallen** betrifft nur ein Datum und lässt sich zurücknehmen. Änderungen einer Wochenlektion gelten für alle Wochen, auch vergangene.
 
-**Als neuen Eintrag übernehmen** kopiert die Angaben einer Lektion oder eines Termins in ein neues Formular. Nur noch Tag und Zeit anpassen und speichern. Der ursprüngliche Eintrag bleibt erhalten. Beim Wechsel über die Navigation beginnt die neue Ansicht wieder oben. Kleine Übergänge und Rückmeldungen beim Drücken erleichtern die Orientierung; die Einstellung für reduzierte Bewegung wird berücksichtigt.
+## Kalender und Home
 
-## Umfang und Grenzen
+Der Kalender enthält **nur Prüfungen**, mit Tag-, Wochen- und Monatsansicht. Lektionen stehen ausschliesslich im Stundenplan und auf Home. Auf dem Handy zeigt die Kalenderwochenansicht einen auswählbaren einzelnen Tag, während die Stundenplanwochenansicht alle fünf Wochentage als kompakte Gruppen zeigt.
 
-Die App speichert auf diesem Gerät in diesem Browser (`localStorage`). Sie benötigt kein Konto und überträgt die Planerdaten nicht an Supabase. Andere Browser, Geräte oder Websiteadressen haben jeweils einen eigenen Speicher. Gelöschte Browserdaten löschen auch den Plan; deshalb regelmässig eine Sicherung exportieren. Eine JSON Sicherung enthält die eingegebenen Informationen im Klartext.
+Home zeigt Uhrzeit, Datum, den nächsten laufenden oder kommenden Eintrag mit Raum und Lehrperson, den heutigen Plan, Kennzahlen und eine Notenübersicht. Alte allgemeine Termine bleiben gespeichert und erscheinen weiterhin auf Home, wenn sie zeitlich relevant sind. Neue Einträge im Kalender sind Prüfungen.
 
-Home zeigt heute, morgen, die nächste Prüfung und zwei Kennzahlen. Kategorien und Farben gelten in allen Ansichten. Überlappende Termine erhalten getrennte Spalten. Ausfälle bleiben erkennbar. Ungültige Zeiträume und beschädigte Importe werden abgefangen. Bei einem Speicherfehler bleibt die Eingabe geöffnet.
+## Noten
 
-Konto, Synchronisation, Klassenbeitritt und Einladungen sind **Vorschauen**. Nur der lokale Klassenname lässt sich speichern. Notenberechnung, A/B Wochen, Ferienregeln, Stundenplanimport, mehrtägige oder ganztägige Termine und wiederkehrende Kalendertermine sind noch nicht enthalten. Der Wochenplan gilt ohne Semestergrenzen. Änderungen einer Wochenlektion gelten auch für vergangene Kalenderwochen.
+Unter **Noten → Meine Noten** Fach wählen und Prüfungsnoten erfassen. Schweizer Skala 1 bis 6, Datum, Titel, Gewicht und Notizen. Direkte Note oder Standardumrechnung aus Punkten: `1 + 5 × Punkte / Maximum`. Die errechnete Note wird ungerundet gespeichert; die Punkte und der verwendete Schlüssel stehen bei einer Punkteingabe in den Notizen.
+
+Der Verlauf zeigt Einzelnoten als Punkte, den fortlaufenden gewichteten Durchschnitt als Linie und das persönliche Notenziel gestrichelt. Die Einträge sind nach Datum sortiert; Prüfungen am selben Tag behalten ihre Erfassungsreihenfolge. Fachschnitte werden getrennt berechnet. Noten können bearbeitet und nach Bestätigung gelöscht werden.
+
+**Noten → Notenrechner** arbeitet unabhängig von den gespeicherten Noten:
+
+* Punkte zu Note mit anpassbarem linearem Schlüssel: Startnote, Endnote und Prozentschwelle für die volle Note. Auch umgekehrte Skalen oder Prozentwerte sind möglich.
+* Einfacher oder gewichteter Durchschnitt. Fachnoten können in den Rechner geladen werden; dortige Änderungen verändern keine gespeicherten Noten.
+* Benötigte nächste Note für einen Zielschnitt, mit dem Gewicht genau einer weiteren Prüfung. Nicht erreichbare Ziele auf der Skala 1 bis 6 werden angezeigt.
+
+Beliebige nichtlineare Schulschlüssel und fachübergreifende Abschluss-/Promotionsregeln sind nicht enthalten. Dafür ist der konkrete Schlüssel der Schule nötig. Intern gibt es keine Zwischenrundung; die Anzeige ist einstellbar. Berechnet wird mit JavaScript Zahlen, nicht mit symbolisch exakten Brüchen.
+
+## Einstellungen
+
+Hell, dunkel oder Geräteinstellung; Fachnamen und Farben; Notenkarte und Kennzahlen auf Home ein-/ausblenden; ausgefallene Lektionen anzeigen; Animationen reduzieren; Standardansichten für Stundenplan und Kalender; Minuten pro neuer Lektion; Notenziel und angezeigte Dezimalstellen. Die Daueränderung verschiebt keine bestehenden Lektionen.
+
+## Daten und Grenzen
+
+Alle persönlichen Daten bleiben **in diesem Browser auf diesem Gerät**. Kein Konto, keine Cloud-Synchronisation. Browserdaten löschen bedeutet auch Planerdaten löschen. Regelmässig unter Einstellungen eine JSON Sicherung exportieren. Der Import ersetzt nach Bestätigung den ganzen Plan einschliesslich Noten und Einstellungen. Die Sicherung enthält persönliche Angaben im Klartext.
+
+Bestehende Pläne und alte Sicherungen werden automatisch um leere Noten und Standardeinstellungen ergänzt. Der Speicherschlüssel bleibt unverändert. Unterschiedliche Browser, Geräte und Websiteadressen haben jeweils einen eigenen Speicher; möglichst immer dieselbe Onlineadresse verwenden.
+
+Klassenverknüpfung, Einladungen und Konto sind weiterhin Vorschauen. Nur der lokale Klassenname funktioniert. Es gibt noch keine Ferien-/Semestergrenzen, A/B Wochen, mehrtägigen Termine oder automatische Benachrichtigungen. Die vorbereitete Supabase Migration wird nicht von der App verwendet und muss vor einer späteren Backendanbindung an das aktuelle Modell angepasst und mit mehreren Konten getestet werden.
 
 ## Entwicklung
 
-Voraussetzungen: Node.js 22 oder 24, npm und für die Browsertests Google Chrome.
+Node.js 22 oder 24, npm und für die Browsertests Google Chrome. Keine Umgebungsvariablen erforderlich.
 
 ```sh
 npm ci
 npm run dev
-```
-
-Dann `http://localhost:3000` öffnen. Es sind keine Umgebungsvariablen oder Datenbankschlüssel nötig.
-
-```sh
 npm test
 npm run test:browser
 npm run check
@@ -44,30 +58,18 @@ npm run build
 npm start
 ```
 
-Die Browsertests starten bei Bedarf einen Entwicklungsserver auf Port 3000. Sie verwenden isolierte Browserprofile mit Testdaten; der persönliche Plan wird nicht verändert.
-
-## Aufbau
+Die Entwicklung läuft unter `http://localhost:3000`. Tests verwenden isolierte Browserprofile. Unter Windows für die Browsertests bevorzugt zuerst `npm run dev` in einem separaten Terminal starten. Der Testlauf verwendet den laufenden Server dann weiter. Einen lokalen Produktionsbuild erst nach Beenden des Entwicklungsservers starten.
 
 | Pfad | Verantwortung |
 | --- | --- |
-| `app/` | Next.js Einstieg, Metadaten und responsives Design |
-| `components/planner-app.tsx` | Home, Navigation und Detailansicht |
-| `components/calendar.tsx` | Kalenderansichten und Zeitzeiger |
-| `components/editor.tsx` | Eingaben und Bearbeitung |
-| `components/settings.tsx` | Kategorien, Theme, Sicherung und Klassenvorschau |
-| `lib/planner.ts` | Datenmodell, Datumslogik, Wiederholungen, Überlappungen, Validierung |
-| `lib/use-planner.ts` | Lokale Speicherung, Fehlerbehandlung und Abgleich zwischen Browsertabs |
-| `tests/` | Fachlogik und vollständige Bedienabläufe |
-| `supabase/migrations/` | Vorbereiteter Entwurf für die spätere Konten- und Klassenphase |
+| `components/planner-app.tsx` | Navigation, Home, Details |
+| `components/calendar.tsx` | Prüfungsansichten und kompakter Stundenplan |
+| `components/editor.tsx` | Fächerwahl, Fünfminutenzeiten, Dauer, Bearbeitung |
+| `components/grades.tsx` | Noteneingabe, Diagramm, Rechner |
+| `components/settings.tsx` | Einstellungen, Kategorien, Sicherungen |
+| `lib/planner.ts` | Datenmodell, Migration, Validierung und Datumslogik |
+| `lib/grades.ts` | Reine Berechnungsfunktionen |
+| `lib/use-planner.ts` | Lokaler Speicher und Fehlerbehandlung |
+| `tests/` | Fachlogik, Migration und Browserabläufe |
 
-Technik: Next.js, React, TypeScript und Tailwind CSS. Versionen sind in `package.json` und `package-lock.json` festgelegt. `Designentwurf.html` ist die frühere Gestaltungsvorschau, nicht die funktionale App.
-
-## Spätere Backendanbindung
-
-Ein separates Supabase Projekt und eine erste SQL Migration sind vorbereitet. Diese Version verwendet sie noch nicht. Vor Aktivierung müssen das lokale Modell, Migrationen und Zugriffsregeln vereinheitlicht werden. Datumsbezogene Ausfälle, Kategorien und Lehrer-/Zimmerfelder müssen im endgültigen Schema abgebildet sein.
-
-Konten oder eine andere sichere Geräteidentität sind nötig, bevor persönliche Pläne online gespeichert werden. Anschliessend die Rechte mit zwei Klassenmitgliedern und einer klassenfremden Person testen. Vorgabe: Alle Klassenmitglieder dürfen den gemeinsamen Stundenplan bearbeiten; persönliche Ergänzungen bleiben getrennt. Erst danach Synchronisation und Einladungen aktivieren. Es gibt derzeit keine frei beschreibbare öffentliche Datenbank.
-
-## Prüfung
-
-Fachtests prüfen Datumswechsel, Wiederholungen, Ausfälle, Überschneidungen und ungültige Daten. Browsertests prüfen Erstellen, Bearbeiten, Speicherung nach Neuladen, Sicherung und Wiederherstellung, Farben, Theme, Klassenvorschau und Speicherfehler. Layoutprüfungen verwenden 320, 390, 820 und 1366 Pixel Breite, lange Texte und gleichzeitige Termine. Reale iOS/Safari Geräte sind noch separat zu testen.
+Die Architektur hält Berechnung, Speicherung und Ansichten getrennt. Neue Funktionen lassen sich ergänzen, ohne die vorhandenen Browserdaten zu ersetzen. Infrastruktur und Freigabestand stehen in [docs/Stand.md](docs/Stand.md). `Designentwurf.html` ist nur die historische Gestaltungsvorschau.
