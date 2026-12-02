@@ -2,6 +2,10 @@
 
 Ein persönlicher Schulplaner mit Home, Kalender und Stundenplan. Die Oberfläche ist zuerst für das Handy gestaltet und passt sich an Tablet und Laptop an.
 
+**Online:** https://notentracker-iota.vercel.app
+
+Verwende möglichst immer diese Adresse, damit du im selben lokalen Browserspeicher bleibst. Aktueller Stand und technische Übergabe: [docs/Stand.md](docs/Stand.md).
+
 ## Benutzen
 
 1. Im **Stundenplan** eine Lektion hinzufügen. Wochentag, Zeit, Fachfarbe, Lehrperson, Zimmer und Notizen festlegen. Der Wochenplan wiederholt sich von Montag bis Freitag.
