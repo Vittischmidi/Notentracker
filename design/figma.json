@@ -1,0 +1,15 @@
+{
+  "fileKey": "K2VqsZPTAaQGYtlmWIFvlf",
+  "url": "https://www.figma.com/design/K2VqsZPTAaQGYtlmWIFvlf",
+  "projectPlan": "https://chatgpt.com/space/page_6db36e9e6fcc8191b7c53db6feb7adc5",
+  "referenceSource": "Central project plan, read on 2026-12-02; page contents not verified because of Figma Starter MCP call limit",
+  "accessStatus": "connected-rate-limited",
+  "lastVisualSync": null,
+  "pages": [
+    { "nodeId": "0:1", "name": "Komponenten und Dialoge", "code": ["app/style.css", "components/ui.tsx", "components/editor.tsx"] },
+    { "nodeId": "11:1239", "name": "Startseite und Einstellungen", "code": ["components/planner-app.tsx", "components/settings.tsx"] },
+    { "nodeId": "11:1240", "name": "Kalender und Stundenplan", "code": ["components/calendar.tsx", "app/style.css"] }
+  ],
+  "unmappedFeatures": ["components/grades.tsx", "lib/grades.ts"],
+  "automaticSync": false
+}

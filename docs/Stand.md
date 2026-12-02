@@ -40,3 +40,8 @@ Die Interaktionstests laufen lokal in isolierten Browserprofilen. Reale Safari-/
 ## Nächste Phase
 
 Zuerst echte Wochenpläne und Noten mit Vittorio erproben. Danach konkrete Schulschlüssel, Semester- und Feriengrenzen definieren. Für Konten/Klassen die vorbereitete Supabase Migration an das vollständige Modell anpassen und die Zugriffsrechte mit zwei Klassenmitgliedern sowie einer fremden Person prüfen. Alle Klassenmitglieder sollen den gemeinsamen Stundenplan bearbeiten können; persönliche Ergänzungen bleiben getrennt. Keine anonym frei beschreibbare gemeinsame Datenbank aktivieren.
+
+
+## Designreferenz
+
+Figma ist künftig die Gestaltungsgrundlage. Datei und Zuordnung zum Code stehen in [Figma.md](Figma.md). Der Kontozugriff ist verbunden; der aktuelle Designabruf war wegen des ausgeschöpften Starter-Limits blockiert. Eine automatische Figma-zu-Website-Synchronisation besteht nicht.

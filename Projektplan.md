@@ -21,3 +21,8 @@ Noten pro Fach mit Gewicht, Datum, Bearbeitung, Verlauf und Durchschnitt. Rechne
 5. Klassen erstellen, wechseln und einladen. Alle Klassenmitglieder dürfen den gemeinsamen Stundenplan bearbeiten. Private Ergänzungen bleiben getrennt.
 
 Die Speicherung ist weiterhin lokal; keine gemeinsame Bearbeitung oder Synchronisation. Bedienung, Berechnungen und Grenzen stehen in README.md.
+
+
+## Designreferenz
+
+Figma ist künftig die Gestaltungsgrundlage. Datei und Zuordnung zum Code stehen in [docs/Figma.md](docs/Figma.md). Der Kontozugriff ist verbunden; der aktuelle Designabruf war wegen des ausgeschöpften Starter-Limits blockiert. Eine automatische Figma-zu-Website-Synchronisation besteht nicht.

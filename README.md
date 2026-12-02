@@ -73,3 +73,8 @@ Die Entwicklung läuft unter `http://localhost:3000`. Tests verwenden isolierte 
 | `tests/` | Fachlogik, Migration und Browserabläufe |
 
 Die Architektur hält Berechnung, Speicherung und Ansichten getrennt. Neue Funktionen lassen sich ergänzen, ohne die vorhandenen Browserdaten zu ersetzen. Infrastruktur und Freigabestand stehen in [docs/Stand.md](docs/Stand.md). `Designentwurf.html` ist nur die historische Gestaltungsvorschau.
+
+
+## Designreferenz
+
+Figma ist künftig die Gestaltungsgrundlage. Datei und Zuordnung zum Code stehen in [docs/Figma.md](docs/Figma.md). Der Kontozugriff ist verbunden; der aktuelle Designabruf war wegen des ausgeschöpften Starter-Limits blockiert. Eine automatische Figma-zu-Website-Synchronisation besteht nicht.
