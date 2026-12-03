@@ -1,7 +1,8 @@
 'use client';
-import { useEffect, useRef, type ReactNode } from 'react';
-export type IconName = 'home' | 'calendar' | 'schedule' | 'settings' | 'plus' | 'left' | 'right' | 'close' | 'clock' | 'pin' | 'user' | 'class' | 'edit' | 'trash' | 'check' | 'download' | 'grades';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
+export type IconName = 'menu' | 'home' | 'calendar' | 'schedule' | 'settings' | 'plus' | 'left' | 'right' | 'close' | 'clock' | 'pin' | 'user' | 'class' | 'edit' | 'trash' | 'check' | 'download' | 'grades';
 const paths: Record<IconName, string> = {
+  menu: 'M4 6h16M4 12h16M4 18h16',
   grades: 'M4 3v18h17M8 16l4-5 4 2 5-7',
   home: 'M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',
   calendar: 'M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM7 2v4m10-4v4M3 10h18',
@@ -20,6 +21,7 @@ export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>;
 }
 export function Modal({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {
+  const titleId = useId();
   const ref = useRef<HTMLDialogElement>(null);
   const closeRef = useRef(close);
   closeRef.current = close;
@@ -30,9 +32,9 @@ export function Modal({ title, children, close }: { title: string; children: Rea
     dialog?.addEventListener('cancel', cancel);
     return () => { dialog?.removeEventListener('cancel', cancel); dialog?.close(); };
   }, []);
-  return <dialog ref={ref} aria-labelledby="dialog-title" onClick={e => { if (e.target === e.currentTarget) close(); }}>
+  return <dialog ref={ref} aria-labelledby={titleId} onClick={e => { if (e.target === e.currentTarget) close(); }}>
     <div className="dialog-inner">
-      <header className="dialog-head"><h2 id="dialog-title">{title}</h2><button type="button" className="icon-button" aria-label="Schliessen" onClick={close}><Icon name="close" /></button></header>
+      <header className="dialog-head"><h2 id={titleId}>{title}</h2><button type="button" className="icon-button" aria-label="Schliessen" onClick={close}><Icon name="close" /></button></header>
       {children}
     </div>
   </dialog>;

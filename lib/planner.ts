@@ -1,12 +1,17 @@
 export type Category = { id: string; name: string; color: string };
+export type Period = { id: string; title: string; start: string; end: string; kind: 'holiday' | 'vacation' | 'closure' };
+export type Semester = { id: string; title: string; start: string; end: string };
+export type LessonOverride = { lessonId: string; date: string; title: string; room: string; teacher: string; start: string; end: string; notes: string };
 export type Grade = { id: string; categoryId: string; title: string; date: string; value: number; weight: number; notes: string };
 export type Preferences = { showGrades: boolean; showStats: boolean; showCancelled: boolean; reduceMotion: boolean; timetableView: 'day' | 'week'; calendarView: 'day' | 'week' | 'month'; gradeDecimals: number; targetGrade: number; lessonMinutes: number };
 export const defaultPreferences: Preferences = { showGrades: true, showStats: true, showCancelled: true, reduceMotion: false, timetableView: 'day', calendarView: 'month', gradeDecimals: 2, targetGrade: 4, lessonMinutes: 45 };
 export type Lesson = {
+  semesterId?: string;
   id: string; categoryId: string; title: string; weekday: number;
   start: string; end: string; teacher: string; room: string; notes: string;
 };
 export type Appointment = {
+  timetable?: boolean;
   id: string; categoryId: string; title: string; date: string;
   start: string; end: string; teacher: string; room: string; notes: string;
   kind: 'exam' | 'event'; lessonId?: string;
@@ -20,6 +25,11 @@ export type PlannerData = {
   className: string;
   grades: Grade[];
   preferences: Preferences;
+  periods: Period[];
+  semesters: Semester[];
+  overrides: LessonOverride[];
+  showPersonalEventsInTimetable: boolean;
+  importClassExams: boolean;
 };
 export type Occurrence = {
   key: string; id: string; title: string; date: string; categoryId: string;
@@ -36,6 +46,7 @@ export function initialData(): PlannerData {
       id: 'subject-' + i, name, color: palette[i],
     })),
     lessons: [], appointments: [], cancellations: [], className: '', grades: [], preferences: { ...defaultPreferences },
+    periods: [], semesters: [], overrides: [], showPersonalEventsInTimetable: false, importClassExams: true,
   };
 }
 export function dateKey(date: Date): string {
@@ -80,14 +91,19 @@ export function occursOn(data: PlannerData, date: string): Occurrence[] {
   const day = (parseDate(date).getDay() + 6) % 7 + 1;
   const appointments = data.appointments.filter(a => a.date === date);
   const replaced = new Set(appointments.filter(a => a.kind === 'exam' && a.lessonId).map(a => a.lessonId));
-  const lessons: Occurrence[] = data.lessons.filter(l => l.weekday === day && !replaced.has(l.id)).map(l => ({
+  const closed = data.periods?.some(p => p.start <= date && p.end >= date);
+  const active = (l: Lesson) => !l.semesterId || data.semesters?.some(s => s.id === l.semesterId && s.start <= date && s.end >= date);
+  const override = (id: string) => data.overrides?.find(o => o.lessonId === id && o.date === date);
+  const lessons: Occurrence[] = data.lessons.filter(l => l.weekday === day && active(l) && !replaced.has(l.id)).map(l => ({
     ...l, date, key: l.id + ':' + date, kind: 'lesson',
-    cancelled: data.cancellations.some(c => c.lessonId === l.id && c.date === date),
+    ...override(l.id),
+    cancelled: !!closed || data.cancellations.some(c => c.lessonId === l.id && c.date === date),
   }));
   const events: Occurrence[] = appointments.map(a => {
     const linked = data.lessons.find(l => l.id === a.lessonId && l.weekday === day);
-    return { ...a, ...(linked ? lessonFields(linked) : {}), key: a.id,
-      cancelled: !!linked && data.cancellations.some(c => c.lessonId === linked.id && c.date === date) };
+    const change = linked && override(linked.id);
+    return { ...a, ...(linked ? lessonFields(linked) : {}), ...(change ? { start: change.start, end: change.end, room: change.room, teacher: change.teacher } : {}), key: a.id,
+      cancelled: (a.kind === 'exam' && !!closed) || (!!linked && (!active(linked) || data.cancellations.some(c => c.lessonId === linked.id && c.date === date))) };
   });
   return [...lessons, ...events].sort((a, b) => a.start.localeCompare(b.start) || a.title.localeCompare(b.title));
 }
@@ -107,6 +123,7 @@ export function updateLesson(data: PlannerData, id: string, replacement?: Lesson
       return { ...standalone, ...(original ? lessonFields(original) : {}) };
     }),
     cancellations: replacement && original?.weekday === replacement.weekday ? data.cancellations : data.cancellations.filter(c => c.lessonId !== id),
+    overrides: replacement && original?.weekday === replacement.weekday ? data.overrides : (data.overrides || []).filter(o => o.lessonId !== id),
   };
 }
 export function remainingToday(data: PlannerData, now: Date): Occurrence[] {
@@ -215,7 +232,32 @@ export function validateData(value: unknown): PlannerData {
     || !Number.isInteger(preferences.gradeDecimals) || preferences.gradeDecimals < 0 || preferences.gradeDecimals > 4
     || !Number.isFinite(preferences.targetGrade) || preferences.targetGrade < 1 || preferences.targetGrade > 6
     || !Number.isInteger(preferences.lessonMinutes) || preferences.lessonMinutes < 15 || preferences.lessonMinutes > 90 || preferences.lessonMinutes % 5 !== 0) return fail();
-  return { ...value, grades, preferences } as PlannerData;
+  const periods = value.periods ?? [], semesters = value.semesters ?? [], overrides = value.overrides ?? [];
+  for (const list of [periods, semesters]) {
+    if (!Array.isArray(list) || list.length > 1000) return fail();
+    const seen = new Set();
+    for (const p of list) {
+      if (!record(p) || !validText(p.id, 80, true) || seen.has(p.id) || !validText(p.title, 100, true)
+        || !validDate(p.start) || !validDate(p.end) || p.end < p.start) return fail();
+      seen.add(p.id);
+    }
+  }
+  if ((periods as Period[]).some(p => !['holiday', 'vacation', 'closure'].includes(p.kind))) return fail();
+  if (value.lessons.some(l => l.semesterId !== undefined && !(semesters as Semester[]).some(s => s.id === l.semesterId))) return fail();
+  if (!Array.isArray(overrides) || overrides.length > 10000) return fail();
+  const overrideKeys = new Set();
+  for (const o of overrides) {
+    if (!record(o) || !lessonIds.has(o.lessonId) || !validDate(o.date) || !validTime(o.start) || !validTime(o.end) || o.end <= o.start
+      || !validText(o.title, 100, true) || !validText(o.room, 80) || !validText(o.teacher, 80) || !validText(o.notes, 2000)) return fail();
+    const lesson = value.lessons.find(l => l.id === o.lessonId);
+    if (lesson.weekday !== (parseDate(o.date).getDay() + 6) % 7 + 1 || overrideKeys.has(o.lessonId + ':' + o.date)) return fail();
+    overrideKeys.add(o.lessonId + ':' + o.date);
+  }
+  const importClassExams = value.importClassExams ?? true;
+  if (typeof importClassExams !== 'boolean') return fail();
+  const showPersonalEventsInTimetable = value.showPersonalEventsInTimetable ?? false;
+  if (typeof showPersonalEventsInTimetable !== 'boolean' || value.appointments.some(a => a.timetable !== undefined && typeof a.timetable !== 'boolean')) return fail();
+  return { ...value, grades, preferences, periods, semesters, overrides, showPersonalEventsInTimetable, importClassExams } as PlannerData;
 }
 export function exportData(data: PlannerData): void {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });

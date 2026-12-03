@@ -18,7 +18,7 @@ export function Settings({ data, save, theme, setTheme, storageError }: {
       setImported(validateData(JSON.parse(await file.text()))); setMessage('');
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Die Datei konnte nicht gelesen werden.'); }
   }
-  return <section className="settings-grid">
+  return <section className="settings-grid"><article className="card"><details><summary>Kalender & Sichtbarkeit</summary><p className="hint">Dein Kalender bleibt privat. Klassenprüfungen werden nur angezeigt, nicht in deine privaten Daten kopiert.</p><label className="toggle-row"><span>Klassenprüfungen im Kalender und auf Home anzeigen</span><input type="checkbox" checked={data.importClassExams} onChange={e => save({ ...data, importClassExams: e.target.checked })} /></label><label className="toggle-row"><span>Private Termine auch im eigenen Stundenplan anzeigen</span><input type="checkbox" checked={data.showPersonalEventsInTimetable} onChange={e => save({ ...data, showPersonalEventsInTimetable: e.target.checked })} /></label></details></article>
     <article className="card preferences-card"><h2>Dein Dashboard</h2>
       {([['showGrades', 'Notenübersicht auf Home'], ['showStats', 'Kennzahlen auf Home'], ['showCancelled', 'Ausgefallene Lektionen anzeigen'], ['reduceMotion', 'Animationen reduzieren']] as const).map(([key, label]) => <label className="toggle-row" key={key}><span>{label}</span><input type="checkbox" checked={data.preferences[key]} onChange={e => save({ ...data, preferences: { ...data.preferences, [key]: e.target.checked } })} /></label>)}
     </article>
@@ -40,7 +40,6 @@ export function Settings({ data, save, theme, setTheme, storageError }: {
       <div className="button-row"><button onClick={() => exportData(data)}><Icon name="download" size={16} />Sicherung exportieren</button><label className="file-button">Sicherung importieren<input type="file" accept=".json,application/json" onChange={readBackup} /></label></div>
       {message && <p role="alert" className="error">{message}</p>}
     </article>
-    <article className="card account-preview"><div className="section-title"><h2>Konto & Synchronisation</h2><span className="small-tag">Vorschau</span></div><p className="hint">Später kannst du deinen Plan auf mehreren Geräten nutzen und ihn mit deiner Klasse verbinden.</p><div className="preview-row"><span className="avatar"><Icon name="user" /></span><div><strong>Dein persönliches Konto</strong><small>Noch nicht eingerichtet</small></div></div></article>
     {category && <Modal title="Fach oder Kategorie" close={() => setCategory(null)}><form className="entry-form" onSubmit={e => {
       e.preventDefault();
       const exists = data.categories.some(c => c.id === category.id);
@@ -54,20 +53,4 @@ export function Settings({ data, save, theme, setTheme, storageError }: {
     </form></Modal>}
     {imported && <Modal title="Sicherung wiederherstellen" close={() => setImported(null)}><p>Die Sicherung enthält {imported.lessons.length} Lektionen und {imported.appointments.length} Termine und {imported.grades.length} Noten. Beim Import wird dein aktueller Plan vollständig ersetzt.</p><div className="button-row"><button onClick={() => exportData(data)}>Aktuellen Plan sichern</button><button className="primary" onClick={() => { if (save(imported, true)) { setImported(null); setMessage('Sicherung wiederhergestellt.'); } }}>Ersetzen und importieren</button></div></Modal>}
   </section>;
-}
-export function ClassPreview({ data, save, close, storageError }: { data: PlannerData; save: (data: PlannerData) => boolean; close: () => void; storageError: string }) {
-  const [mode, setMode] = useState<'overview' | 'create' | 'join'>('overview');
-  const [name, setName] = useState(data.className);
-  return <Modal title="Meine Klasse" close={close}>
-    <div className="class-preview-banner"><Icon name="class" size={28} /><h3>Gemeinsam durch die Woche</h3><p>Hier kannst du später eine Klasse erstellen, wechseln oder per Einladung beitreten.</p><span className="small-tag">Vorschau · keine Verbindung zu anderen Personen</span></div>
-    <form className="entry-form" onSubmit={e => { e.preventDefault(); if (save({ ...data, className: name.trim() })) close(); }}>
-      <label>Klassenname auf diesem Gerät<input maxLength={60} value={name} placeholder="z. B. Sek 2a" onChange={e => setName(e.target.value)} /></label>
-      <div className="button-row"><button type="button" onClick={() => setMode('create')}>Klasse erstellen</button><button type="button" onClick={() => setMode('join')}>Klasse wechseln / beitreten</button></div>
-      {mode === 'create' && <p className="hint">Später erhält deine Klasse einen gemeinsamen Wochenplan und einen Einladungslink. Aktuell kannst du oben den lokalen Klassennamen festlegen.</p>}
-      {mode === 'join' && <p className="hint">Später kannst du hier einen Klassencode eingeben und zwischen deinen Klassen wechseln.</p>}
-      <button disabled type="button">Einladung teilen · später verfügbar</button>
-      {storageError && <p className="error" role="alert">{storageError}</p>}
-      <button className="primary">Klassenname speichern</button>
-    </form>
-  </Modal>;
 }

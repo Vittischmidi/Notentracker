@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 import { initialData, STORAGE_KEY, type Lesson } from '../../lib/planner';
 const base: Lesson = { id: 'math', categoryId: 'subject-0', title: 'Mathematik', weekday: 2, start: '10:00', end: '10:45', room: 'B204', teacher: 'Frau Muster', notes: '' };
 async function go(page: Page, name: string) { await page.getByRole('navigation', { name: 'Mobile Navigation', exact: true }).getByRole('button', { name, exact: true }).click(); }

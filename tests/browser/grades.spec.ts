@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 async function go(page: Page, name: string) { await page.getByRole('navigation', { name: 'Mobile Navigation', exact: true }).getByRole('button', { name, exact: true }).click(); }
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-01T07:00:00+01:00') });

@@ -5,7 +5,7 @@ export default defineConfig({
   workers: 1,
   reporter: 'list',
   use: {
-    baseURL: 'http://127.0.0.1:3000',
+    baseURL: process.env.PLANNER_STATIC_TEST === '1' ? 'https://planner.test' : 'http://127.0.0.1:3000',
     channel: 'chrome',
     viewport: { width: 390, height: 844 },
     timezoneId: 'Europe/Zurich',
@@ -13,9 +13,10 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
   },
-  webServer: {
+  webServer: process.env.PLANNER_STATIC_TEST === '1' ? undefined : {
     command: 'node node_modules/next/dist/bin/next dev --hostname 127.0.0.1 --port 3000',
     url: 'http://127.0.0.1:3000',
     reuseExistingServer: true,
   },
 });
+

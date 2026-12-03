@@ -3,6 +3,24 @@ import assert from 'node:assert/strict';
 import { initialData, dateKey, moveDate, weekStart, monthDays, moveMonth, occursOn, layoutEvents, validateData, remainingToday, updateLesson } from '../lib/planner.ts';
 import { average, pointsGrade, requiredGrade } from '../lib/grades.ts';
 
+test('Holidays cancel lessons and linked exams without removing private appointments; date overrides stay local', () => {
+  const data = initialData();
+  data.lessons = [{ id: 'l', categoryId: 'subject-0', title: 'Math', weekday: 2, start: '08:00', end: '08:45', room: 'A', teacher: '', notes: '', semesterId: 's' }];
+  data.semesters = [{ id: 's', title: 'Winter', start: '2026-12-01', end: '2026-12-31' }];
+  data.overrides = [{ lessonId: 'l', date: '2026-12-01', title: 'Math', start: '09:00', end: '09:45', room: 'B', teacher: '', notes: '' }];
+  data.appointments = [{ ...data.lessons[0], id: 'e', date: '2026-12-01', kind: 'exam', lessonId: 'l' }, { ...data.lessons[0], id: 'p', date: '2026-12-01', kind: 'event' }];
+  assert.equal(occursOn(data, '2026-12-01').find(e => e.id === 'e').room, 'B');
+  assert.equal(occursOn(data, '2026-12-08')[0].room, 'A');
+  assert.equal(occursOn(data, '2027-01-05').length, 0);
+  data.periods = [{ id: 'h', title: 'Holiday', kind: 'holiday', start: '2026-12-01', end: '2026-12-01' }];
+  assert.equal(occursOn(data, '2026-12-01').find(e => e.id === 'e').cancelled, true);
+  assert.equal(occursOn(data, '2026-12-01').find(e => e.id === 'p').cancelled, false);
+  assert.deepEqual(validateData(data).overrides, data.overrides);
+  assert.throws(() => validateData({ ...data, periods: [{ ...data.periods[0], end: '2026-11-30' }] }));
+  assert.throws(() => validateData({ ...data, overrides: [...data.overrides, ...data.overrides] }));
+  assert.equal(updateLesson(data, 'l').overrides.length, 0);
+});
+
 test('Legacy plans migrate without losing lessons; malformed grades and preferences are rejected', () => {
   const old = initialData(); delete old.grades; delete old.preferences;
   const migrated = validateData(old);

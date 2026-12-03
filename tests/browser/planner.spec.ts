@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 import { initialData, STORAGE_KEY } from '../../lib/planner';
 
 async function navigate(page: Page, name: string) {
@@ -60,7 +60,7 @@ test('mobile lesson, dated cancellation, exam editing and persistence', async ({
   expect(stored.appointments[0].room).toBe('A105');
 });
 
-test('categories, theme, class preview and backup round trip', async ({ page }) => {
+test('categories, theme and backup round trip', async ({ page }) => {
   await page.goto('/');
   await navigate(page, 'Einstellungen');
   await page.getByRole('button', { name: 'Dunkel', exact: true }).click();
@@ -80,15 +80,8 @@ test('categories, theme, class preview and backup round trip', async ({ page }) 
   await page.locator('input[type=file]').setInputFiles(backupPath!);
   await dialog.getByRole('button', { name: 'Ersetzen und importieren' }).click();
   await expect(page.getByText('Sicherung wiederhergestellt.', { exact: true })).toBeVisible();
-  await navigate(page, 'Stundenplan');
-  await page.locator('.class-link').click();
-  await dialog.getByLabel('Klassenname auf diesem Gerät').fill('Sek 2a');
-  await expect(dialog.getByRole('button', { name: /Einladung teilen/ })).toBeDisabled();
-  await dialog.getByRole('button', { name: 'Klassenname speichern' }).click();
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await navigate(page, 'Stundenplan');
-  await expect(page.locator('.class-link')).toContainText('Sek 2a');
 });
 
 for (const width of [320, 390, 820, 1366]) {
