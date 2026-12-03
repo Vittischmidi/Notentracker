@@ -13,8 +13,8 @@ export function pointsGrade(points: number, maximum: number, low = 1, high = 6, 
 }
 export function requiredGrade(values: WeightedValue[], target: number, nextWeight: number): number | null {
   if (!Number.isFinite(target) || !Number.isFinite(nextWeight) || nextWeight <= 0 || (values.length && average(values) === null)) return null;
-  const weight = values.reduce((sum, row) => sum + row.weight, 0);
-  const result = (target * (weight + nextWeight) - values.reduce((sum, row) => sum + row.value * row.weight, 0)) / nextWeight;
+  const deficit = values.reduce((sum, row) => sum + (target - row.value) * row.weight, 0);
+  const result = target + deficit / nextWeight;
   return Number.isFinite(result) ? result : null;
 }
 export function formatGrade(value: number | null, decimals = 2): string {

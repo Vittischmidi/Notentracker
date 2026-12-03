@@ -36,19 +36,22 @@ test('mobile lesson, dated cancellation, exam editing and persistence', async ({
   await expect(page.getByRole('button', { name: 'Mathematik Bruchrechnen, 10:00 bis 10:45', exact: true })).toBeVisible();
   await expect(page.locator('[aria-label="Aktuelle Zeit 10:15"]')).toHaveCount(0);
   await navigate(page, 'Kalender');
+  await page.getByRole('button', { name: 'Monat', exact: true }).click();
   await page.getByRole('button', { name: 'Prüfung hinzufügen', exact: true }).first().click();
-  await dialog.getByLabel('Bezeichnung').fill('Bruchrechnen Test');
+  await dialog.getByLabel('Thema (optional)').fill('Bruchrechnen Test');
   await dialog.getByLabel('Beginn').selectOption('11:00');
   await dialog.getByLabel('Ende', { exact: true }).selectOption('11:45');
-  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Prüfung speichern', exact: true }).click();
   await page.locator('.month-agenda').getByRole('button', { name: /Bruchrechnen Test/ }).click();
   await dialog.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
   await dialog.getByLabel('Zimmer oder Ort').fill('A105');
-  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Prüfung speichern', exact: true }).click();
   await expect(dialog.getByText('A105', { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: 'Schliessen', exact: true }).click();
   await page.reload();
-  await expect(page.locator('.up-next')).toContainText('Bruchrechnen Test');
+  await expect(page.locator('.up-next')).toContainText('Mathematik Bruchrechnen');
+  const savedExam = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).appointments[0], STORAGE_KEY);
+  expect(savedExam).toMatchObject({date:'2026-12-08', title:'Bruchrechnen Test', room:'A105'});
   await navigate(page, 'Kalender');
   for (const mode of ['Tag', 'Woche', 'Monat']) {
     await page.getByRole('button', { name: mode, exact: true }).click();

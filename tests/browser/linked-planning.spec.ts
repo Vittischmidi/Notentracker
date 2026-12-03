@@ -16,8 +16,8 @@ test('Home starts now and a linked exam appears once, follows its lesson and res
   await dialog.getByLabel('Mit Lektion verknüpfen').selectOption('math');
   await expect(dialog.locator('.linked-lesson-preview')).toContainText('B204');
   await expect(dialog.getByLabel('Beginn')).toHaveCount(0);
-  await dialog.getByLabel('Bezeichnung (optional)').fill('Algebra Test');
-  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await dialog.getByLabel('Thema (optional)').fill('Algebra Test');
+  await dialog.getByRole('button', { name: 'Prüfung speichern', exact: true }).click();
   await expect(page.locator('.today-card .agenda-entry')).toHaveCount(2);
   await expect(page.locator('.today-card .agenda-entry').first()).toContainText('Algebra Test');
   await expect(page.locator('.up-next')).toContainText('Algebra Test');
@@ -60,7 +60,8 @@ test('exam date changes clear the link and short lessons have proportional heigh
   await dialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
   await go(page, 'Stundenplan');
   const boxes = await page.locator('.proportional-lesson').evaluateAll(elements => elements.map(e => e.getBoundingClientRect().height));
-  expect(boxes).toEqual([45, 5, 90]);
+  expect(boxes).toHaveLength(3);
+  [45, 5, 90].forEach((expected, index) => expect(boxes[index]).toBeCloseTo(expected, 2));
   await page.getByRole('button', { name: 'Details: Kurzbesprechung', exact: true }).click();
   await expect(dialog.getByText('10:45–10:50', { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: 'Schliessen', exact: true }).click();
