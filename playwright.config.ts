@@ -16,7 +16,8 @@ export default defineConfig({
   webServer: process.env.PLANNER_STATIC_TEST === '1' ? undefined : {
     command: 'node node_modules/next/dist/bin/next dev --hostname 127.0.0.1 --port 3000',
     url: 'http://127.0.0.1:3000',
-    reuseExistingServer: true,
+    env: { NEXT_PUBLIC_SUPABASE_URL: 'https://accounts.example.invalid', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'test-only' },
+    reuseExistingServer: false,
   },
 });
 

@@ -10,13 +10,15 @@ test('Empty weekdays share 06:00 to 17:00 and holidays persist', async ({ page }
   await expect(page.locator('.track-tick').filter({ hasText: '06:00' })).toHaveCount(5);
   await expect(page.locator('.track-tick').filter({ hasText: '17:00' })).toHaveCount(5);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('button', {name:'Stundenplan verwalten'}).click();
   await page.getByText('Ausnahmen & Schuljahr', { exact: true }).click();
   await page.getByRole('button', { name: 'Ferien', exact: true }).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('dialog', {name:'Unterrichtsfreie Zeit'});
   await dialog.getByLabel('Bezeichnung').fill('Winterferien');
   await dialog.getByLabel('Von').fill('2026-12-01');
   await dialog.getByLabel('Bis einschliesslich').fill('2026-12-05');
   await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await page.getByRole('dialog', {name:'Stundenplan verwalten'}).getByRole('button',{name:'Schliessen'}).click();
   await expect(page.locator('.day-status').filter({ hasText: 'Winterferien' })).toHaveCount(4);
   await page.reload(); await go(page, 'Stundenplan');
   await expect(page.locator('.day-status')).toContainText('Winterferien');
@@ -24,7 +26,7 @@ test('Empty weekdays share 06:00 to 17:00 and holidays persist', async ({ page }
 test('Private calendar events are opt in for the personal timetable', async ({ page }) => {
   await page.goto('/'); await go(page, 'Kalender');
   await page.getByRole('button', { name: 'Persönlichen Termin hinzufügen' }).click();
-  await page.getByLabel('Bezeichnung (optional)').fill('Privater Termin');
+  await page.getByLabel('Bezeichnung', {exact:true}).fill('Privater Termin');
   await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(page.locator('.month-agenda')).toContainText('Privater Termin');
   await go(page, 'Stundenplan'); await expect(page.locator('.proportional-lesson')).toHaveCount(0);
@@ -43,9 +45,10 @@ test('A dated room change leaves the weekly structure intact and a trip can repl
   await page.getByRole('button',{name:'Speichern',exact:true}).click();
   await expect(page.getByRole('dialog').getByText('B',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Schliessen',exact:true}).click();
+  await page.getByRole('button', {name:'Stundenplan verwalten'}).click();
   await page.getByText('Ausnahmen & Schuljahr',{exact:true}).click();
   await page.getByRole('button',{name:'Ausflug / Sonderlektion'}).click();
-  await page.getByLabel('Bezeichnung (optional)').fill('Klassenausflug');
+  await page.getByLabel('Bezeichnung', {exact:true}).fill('Klassenausflug');
   await page.getByLabel('Regulären Unterricht an diesem Tag ausfallen lassen').check();
   await page.getByRole('button',{name:'Speichern',exact:true}).click();
   await expect(page.locator('.day-status')).toContainText('Klassenausflug');
@@ -89,4 +92,14 @@ test('Class viewer switches scope and cannot edit structure; personal data never
   await page.getByLabel('Plan auswählen').selectOption('personal');
   await expect(page.getByRole('button',{name:'Lektion hinzufügen',exact:true}).first()).toBeVisible();
   await go(page,'Kalender'); await expect(page.locator('.month-agenda')).toContainText('Privat');
+});
+
+test('Konto aus der App öffnen und zwischen Anmeldung und Registrierung wechseln', async ({page}) => {
+  await page.goto('/');
+  await page.getByRole('button', {name:'Konto', exact:true}).click();
+  await expect(page.getByRole('button', {name:'Jetzt anmelden'})).toBeVisible();
+  await expect(page.getByLabel('Passwort')).toHaveAttribute('autocomplete', 'current-password');
+  await page.getByRole('button', {name:'Registrieren'}).click();
+  await expect(page.getByLabel('Anzeigename')).toBeVisible();
+  await expect(page.getByRole('link', {name:/E-Mail bestätigen/})).toHaveAttribute('href', '/konto/bestaetigen');
 });

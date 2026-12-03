@@ -38,6 +38,10 @@ test('Grade maths uses full precision, weights and configurable linear scales', 
   assert.equal(pointsGrade(24, 30, 0, 100), 80);
   assert.equal(requiredGrade([{ value: 4, weight: 2 }], 4.5, 1), 5.5);
   assert.equal(requiredGrade([], 5, 1), 5);
+  assert.equal(requiredGrade([{value: 6, weight: 0.1}], 6, 0.2), 6);
+  assert.equal(requiredGrade([{value: 1, weight: 0.1}], 1, 0.2), 1);
+  assert.ok(requiredGrade([{value: 5.99999, weight: 0.1}], 6, 0.2) > 6);
+  assert.ok(requiredGrade([{value: 1.00001, weight: 0.1}], 1, 0.2) < 1);
   assert.equal(average([]), null);
   assert.equal(pointsGrade(1, 0), null);
   assert.equal(pointsGrade(31, 30), null);

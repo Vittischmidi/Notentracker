@@ -30,7 +30,7 @@ export function Settings({ data, save, theme, setTheme, storageError }: {
       <label>Dezimalstellen<select value={data.preferences.gradeDecimals} onChange={e => save({ ...data, preferences: { ...data.preferences, gradeDecimals: Number(e.target.value) } })}>{[0, 1, 2, 3, 4].map(value => <option key={value} value={value}>{value}</option>)}</select></label></div><p className="hint">Nur die Anzeige wird gerundet. Berechnungen verwenden die vollständigen Werte.</p>
     </div></article>
     <article className="card"><div className="section-title"><h2>Deine Oberfläche</h2><Icon name="settings" /></div><p className="hint">Wähle, wie sich dein Planer anfühlt.</p>
-      <div className="theme-options">{(['light', 'dark', 'system'] as const).map((value, i) => <button key={value} aria-pressed={theme === value} onClick={() => setTheme(value)}><span className={'theme-sample ' + value} /><span>{['Hell', 'Dunkel', 'Wie Gerät'][i]}</span></button>)}</div>
+      <p className="hint">Die Darstellung bleibt auf diesem Gerät. Eine Sicherung enthält deine Planungsdaten.</p><div className="theme-options">{(['light', 'dark', 'system'] as const).map((value, i) => <button key={value} aria-pressed={theme === value} onClick={() => setTheme(value)}><span className={'theme-sample ' + value} /><span>{['Hell', 'Dunkel', 'Wie Gerät'][i]}</span></button>)}</div>
     </article>
     <article className="card"><div className="section-title"><h2>Fächer & Farben</h2><button className="icon-button" aria-label="Kategorie hinzufügen" onClick={() => setCategory({ id: crypto.randomUUID(), name: '', color: palette[data.categories.length % palette.length] })}><Icon name="plus" /></button></div>
       <p className="hint">Farben gelten im Stundenplan, bei Prüfungen und Noten.</p>
@@ -42,10 +42,17 @@ export function Settings({ data, save, theme, setTheme, storageError }: {
     </article>
     {category && <Modal title="Fach oder Kategorie" close={() => setCategory(null)}><form className="entry-form" onSubmit={e => {
       e.preventDefault();
+      const sameName = data.categories.some(c => c.id !== category.id && c.name.trim().toLocaleLowerCase() === category.name.trim().toLocaleLowerCase());
+      if (sameName) {
+        const input = e.currentTarget.querySelector('input');
+        input?.setCustomValidity('Dieses Fach ist bereits vorhanden. Wähle einen anderen Namen.');
+        input?.reportValidity();
+        return;
+      }
       const exists = data.categories.some(c => c.id === category.id);
       const next = exists ? data.categories.map(c => c.id === category.id ? { ...category, name: category.name.trim() } : c) : [...data.categories, { ...category, name: category.name.trim() }];
       if (save({ ...data, categories: next })) setCategory(null);
-    }}><label>Name<input required autoFocus maxLength={60} value={category.name} onChange={e => setCategory({ ...category, name: e.target.value })} /></label>
+    }}><label>Name<input required autoFocus maxLength={60} value={category.name} onChange={e => { e.target.setCustomValidity(''); setCategory({ ...category, name: e.target.value }); }} /></label>
       <label>Farbe<input type="color" value={category.color} onChange={e => setCategory({ ...category, color: e.target.value })} /></label>
       <div className="color-options">{palette.map(color => <button type="button" key={color} style={{ background: color }} aria-label={'Farbe ' + color} aria-pressed={category.color === color} onClick={() => setCategory({ ...category, color })}>{category.color === color && <Icon name="check" />}</button>)}</div>
       {storageError && <p className="error" role="alert">{storageError}</p>}

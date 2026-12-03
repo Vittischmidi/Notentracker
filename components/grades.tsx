@@ -75,9 +75,15 @@ function GradeEditor({ data, subject, grade, save, close, storageError }: Props 
   const [mode, setMode] = useState('direct');
   const [points, setPoints] = useState(''), [maximum, setMaximum] = useState('');
   const [deleting, setDeleting] = useState(false), [error, setError] = useState('');
+  function currentGrade() {
+    if (!grade || JSON.stringify(data.grades.find(row => row.id === grade.id)) === JSON.stringify(grade)) return true;
+    setError('Diese Note wurde in einem anderen Fenster geändert oder gelöscht. Deine Eingabe bleibt geöffnet.');
+    return false;
+  }
   const result = mode === 'direct' ? number(value) : pointsGrade(number(points), number(maximum));
   return <Modal title={grade ? 'Note bearbeiten' : 'Neue Note'} close={close}><form className="entry-form" onSubmit={e => {
     e.preventDefault();
+    if (!currentGrade()) return;
     if (result === null || !Number.isFinite(result) || result < 1 || result > 6 || !Number.isFinite(number(weight)) || number(weight) <= 0 || number(weight) > 100) { setError('Bitte gib eine Note von 1 bis 6 und ein positives Gewicht bis 100 ein. Prüfe bei Punkten auch die Maximalpunktzahl.'); return; }
     const row: Grade = { id: grade?.id || crypto.randomUUID(), categoryId, title: title.trim() || 'Prüfung', date, value: result, weight: number(weight), notes: mode === 'points' ? `Punkte: ${points} / ${maximum}. Schlüssel: 1 + 5 × Punkte / Maximum.\n${notes}` : notes };
     if (save({ ...data, grades: grade ? data.grades.map(g => g.id === row.id ? row : g) : [...data.grades, row] })) close();
@@ -90,7 +96,7 @@ function GradeEditor({ data, subject, grade, save, close, storageError }: Props 
     <label>Gewichtung<input type="number" step="any" min="0.001" max="100" required value={weight} onChange={e => setWeight(e.target.value)} /></label>
     <label>Notizen<textarea rows={2} maxLength={1800} value={notes} onChange={e => setNotes(e.target.value)} /></label>
     {(error || storageError) && <p className="error" role="alert">{error || storageError}</p>}
-    {deleting && <div className="warning"><p>Diese Note endgültig löschen?</p><button type="button" className="danger" onClick={() => { if (save({ ...data, grades: data.grades.filter(g => g.id !== grade!.id) })) close(); }}>Endgültig löschen</button><button type="button" onClick={() => setDeleting(false)}>Behalten</button></div>}
+    {deleting && <div className="warning"><p>Diese Note endgültig löschen?</p><button type="button" className="danger" onClick={() => { if (currentGrade() && save({ ...data, grades: data.grades.filter(g => g.id !== grade!.id) })) close(); }}>Endgültig löschen</button><button type="button" onClick={() => setDeleting(false)}>Behalten</button></div>}
     <footer className="form-actions">{grade && <button type="button" className="text-danger" onClick={() => setDeleting(true)}>Löschen</button>}<button type="button" onClick={close}>Abbrechen</button><button className="primary">Speichern</button></footer>
   </form></Modal>;
 }
