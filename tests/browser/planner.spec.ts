@@ -45,6 +45,7 @@ test('mobile lesson, dated cancellation, exam editing and persistence', async ({
   await dialog.getByRole('button', { name: 'Prüfung speichern', exact: true }).click();
   await page.locator('.month-agenda').getByRole('button', { name: /Bruchrechnen Test/ }).click();
   await dialog.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
+  await dialog.getByText('Mehr', {exact:true}).click();
   await dialog.getByLabel('Zimmer oder Ort').fill('A105');
   await dialog.getByRole('button', { name: 'Prüfung speichern', exact: true }).click();
   await expect(dialog.getByText('A105', { exact: true })).toBeVisible();

@@ -5,10 +5,8 @@ test.beforeEach(async ({ page }) => { await page.clock.install({ time: new Date(
 test('Empty weekdays share 06:00 to 17:00 and holidays persist', async ({ page }) => {
   await page.goto('/'); await go(page, 'Stundenplan');
   await page.getByRole('button', { name: 'Woche', exact: true }).click();
-  await expect(page.locator('.lesson-track')).toHaveCount(5);
-  expect(await page.locator('.lesson-track').evaluateAll(items => items.map(e => e.getBoundingClientRect().height))).toEqual([660,660,660,660,660]);
-  await expect(page.locator('.track-tick').filter({ hasText: '06:00' })).toHaveCount(5);
-  await expect(page.locator('.track-tick').filter({ hasText: '17:00' })).toHaveCount(5);
+  await expect(page.locator('.week-agenda .agenda-day')).toHaveCount(5);
+  await expect(page.locator('.lesson-track')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', {name:'Stundenplan verwalten'}).click();
   await page.getByText('Ausnahmen & Schuljahr', { exact: true }).click();
@@ -21,7 +19,7 @@ test('Empty weekdays share 06:00 to 17:00 and holidays persist', async ({ page }
   await page.getByRole('dialog', {name:'Stundenplan verwalten'}).getByRole('button',{name:'Schliessen'}).click();
   await expect(page.locator('.day-status').filter({ hasText: 'Winterferien' })).toHaveCount(4);
   await page.reload(); await go(page, 'Stundenplan');
-  await expect(page.locator('.day-status')).toContainText('Winterferien');
+  await expect(page.locator('.day-status').first()).toContainText('Winterferien');
 });
 test('Private calendar events are opt in for the personal timetable', async ({ page }) => {
   await page.goto('/'); await go(page, 'Kalender');
@@ -162,3 +160,46 @@ test('Kalender und Stundenplan verwenden dieselbe Klassenlektion und dasselbe Sp
   await expect(page.getByRole('dialog',{name:'Prüfung',exact:true})).toContainText('K201');
   expect(writes).toHaveLength(1);
 });
+
+for (const failure of ['offline', 'lost acknowledgement', 'conflict']) {
+  test('Klassenentwurf erneut speichern bei ' + failure, async ({page}) => {
+    let plan = initialData(), revision = 1;
+    const ids: string[] = [];
+    await page.addInitScript(() => sessionStorage.setItem('notentracker.auth.session', JSON.stringify({
+      access_token:'fixture', expires_at:9999999999, user:{id:'viewer',email:'viewer@example.invalid'}
+    })));
+    await page.route('https://accounts.example.invalid/**', async route => {
+      const url = route.request().url();
+      if (url.includes('planner_classes')) return route.fulfill({json:[{id:'group',name:'Testklasse',owner_id:'owner',revision,plan}]});
+      if (url.includes('planner_members')) return route.fulfill({json:[{class_id:'group',role:'viewer'}]});
+      const payload = route.request().postDataJSON().payload;
+      ids.push(payload.plan.appointments[0].id);
+      if (ids.length === 1 && failure === 'offline') return route.abort();
+      if (ids.length === 1 && failure === 'conflict') {
+        revision++;
+        return route.fulfill({status:409,json:{message:'Versionskonflikt'}});
+      }
+      expect(payload.revision).toBe(revision);
+      plan = payload.plan;
+      revision++;
+      if (ids.length === 1 && failure === 'lost acknowledgement') return route.abort();
+      return route.fulfill({json:{revision,plan}});
+    });
+    await page.goto('/'); await go(page,'Kalender');
+    await page.getByRole('button',{name:'Eintrag hinzufügen',exact:true}).click();
+    await page.getByRole('button',{name:'Prüfung',exact:true}).click();
+    const dialog=page.getByRole('dialog');
+    await dialog.getByLabel('Thema (optional)').fill('Geometrie');
+    await dialog.getByLabel('Beginn').selectOption('11:05');
+    await dialog.getByLabel('Prüfung eintragen in').selectOption('group');
+    await expect(dialog.getByLabel('Beginn')).toHaveValue('11:05');
+    const save=dialog.getByRole('button',{name:'Prüfung speichern'});
+    await save.click();
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    await expect(dialog.getByLabel('Thema (optional)')).toHaveValue('Geometrie');
+    await save.click();
+    await expect(dialog).toHaveCount(0);
+    expect(plan.appointments).toHaveLength(1);
+    expect(new Set(ids).size).toBe(1);
+  });
+}

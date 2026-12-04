@@ -37,13 +37,14 @@ export function useClasses() {
     try {
       const active = await validSession();
       const [plans, memberships] = await Promise.all([request('/rest/v1/planner_classes?select=id,name,owner_id,plan,revision', undefined, active.access_token), request('/rest/v1/planner_members?select=class_id,role', undefined, active.access_token)]);
-      const next = plans.map((c: SharedClass) => ({ ...c, role: memberships.find((m: { class_id: string }) => m.class_id === c.id)?.role || 'viewer', plan: validateData({ ...initialData(), ...c.plan, className: c.name }) }));
+      const next: SharedClass[] = plans.map((c: SharedClass) => ({ ...c, role: memberships.find((m: { class_id: string }) => m.class_id === c.id)?.role || 'viewer', plan: validateData({ ...initialData(), ...c.plan, className: c.name }) }));
       if (generation === epoch.current) {
         setClasses(previous => next.map((item: SharedClass) => {
           const existing = previous.find(c => c.id === item.id);
           return existing && existing.revision > item.revision ? { ...item, revision: existing.revision, plan: existing.plan } : item;
         }));
         setError('');
+        return next;
       }
     } catch (e) { if (generation === epoch.current) setError(e instanceof Error ? e.message : 'Klassen konnten nicht geladen werden.'); }
   }, [validSession]);

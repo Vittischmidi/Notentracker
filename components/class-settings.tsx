@@ -8,7 +8,7 @@ export function ClassSettings({ cloud, openClass }: { cloud: ClassConnection; op
   const [signup, setSignup] = useState(false), [busy, setBusy] = useState(false), [message, setMessage] = useState('');
   const [roster, setRoster] = useState<{ id: string; code: string; members: Member[] } | null>(null);
   useEffect(() => { setRoster(null); setDisplayName(cloud.session?.user.user_metadata?.display_name || ''); }, [cloud.session?.user.id, cloud.session?.user.user_metadata?.display_name]);
-  async function run(work: () => Promise<void>) { setBusy(true); setMessage(''); try { await work(); } catch (e) { setMessage(e instanceof Error ? e.message : 'Aktion fehlgeschlagen.'); } finally { setBusy(false); } }
+  async function run(work: () => Promise<unknown>) { setBusy(true); setMessage(''); try { await work(); } catch (e) { setMessage(e instanceof Error ? e.message : 'Aktion fehlgeschlagen.'); } finally { setBusy(false); } }
   async function members(id: string) { const result = await cloud.action('members', id); setRoster({ id, ...result }); }
   if (!cloud.authReady) return <p>Dein Konto wird geladen …</p>;
   return <div className="account-content">

@@ -76,7 +76,7 @@ test('Kalender übernimmt den Samstag bei Kopf- und Tagesaktionen in allen Ansic
   const dialog = page.getByRole('dialog');
   for (const mode of ['Monat','Tag','Woche']) {
     await page.getByRole('button',{name:mode,exact:true}).click();
-    const dayAction = mode === 'Monat' ? 'Prüfung am ausgewählten Tag hinzufügen' : 'Prüfung hinzufügen am 5. Dezember 2026';
+    const dayAction = mode === 'Monat' ? 'Eintrag am ausgewählten Tag hinzufügen' : 'Eintrag hinzufügen am 5. Dezember 2026';
     for (const action of [page.locator('.top-add'), page.getByRole('button',{name:dayAction,exact:true})]) {
       await action.click();
       if (await dialog.getByRole('button',{name:'Prüfung',exact:true}).count()) await dialog.getByRole('button',{name:'Prüfung',exact:true}).click();
@@ -89,6 +89,7 @@ test('Kalender übernimmt den Samstag bei Kopf- und Tagesaktionen in allen Ansic
   await dialog.getByRole('button',{name:'Prüfung',exact:true}).click();
   await dialog.getByLabel('Fach oder Kategorie').selectOption('subject-1');
   await dialog.getByLabel('Thema (optional)').fill('Grammatik');
+  await dialog.getByText('Mehr', {exact:true}).click();
   await dialog.getByLabel('Notizen').fill('Kapitel zwei');
   await dialog.getByRole('button',{name:'Prüfung speichern'}).click();
   await expect(dialog).toHaveCount(0);
