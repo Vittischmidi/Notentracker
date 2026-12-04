@@ -1,27 +1,39 @@
--- Upgrade existing UUID invitations to five random uppercase letters.
+-- Apply atomically to the UUID schema or to the earlier short-code schema.
+-- Keep every existing invitation and membership. Only create and rotate allocate codes.
+begin;
+create or replace function private.draw_planner_code() returns text
+language plpgsql volatile set search_path='' as $$
+declare candidate text:=''; b integer;
+begin
+ while length(candidate)<5 loop
+   b:=get_byte(uuid_send(gen_random_uuid()),0);
+   -- 234 is divisible by 26, so each retained byte maps uniformly to A–Z.
+   if b<234 then candidate:=candidate || chr(65+b%26); end if;
+ end loop;
+ return candidate;
+end $$;
+revoke all on function private.draw_planner_code() from public,anon,authenticated;
+
 create or replace function private.new_planner_code() returns text
 language plpgsql volatile set search_path='' as $$
-declare candidate text; b integer;
+declare candidate text;
 begin
- -- Serialize allocation across create, rotation and migration; the unique index is a second guard.
+ -- Hold allocation until commit; the unique index also covers concurrent writes.
  perform pg_advisory_xact_lock(723418945);
- loop
-   candidate:='';
-   while length(candidate)<5 loop
-     b:=get_byte(decode(replace(gen_random_uuid()::text,'-',''),'hex'),0);
-     if b<234 then candidate:=candidate || chr(65+b%26); end if;
-   end loop;
+ for allocation in 1..64 loop
+   candidate:=private.draw_planner_code();
    if not exists(select 1 from public.planner_classes where invite_code::text=candidate) then return candidate; end if;
  end loop;
+ raise exception 'Zurzeit konnte kein Einladungscode vergeben werden. Bitte erneut versuchen.';
 end $$;
 revoke all on function private.new_planner_code() from public,anon,authenticated;
 alter table public.planner_classes alter column invite_code drop default;
 alter table public.planner_classes alter column invite_code type text using invite_code::text;
-update public.planner_classes set invite_code=private.new_planner_code();
+alter table public.planner_classes drop constraint if exists planner_invite_format;
 alter table public.planner_classes alter column invite_code set default private.new_planner_code();
-alter table public.planner_classes add constraint planner_invite_format check(invite_code ~ '^[A-Z]{5}$');
-alter table public.planner_classes add constraint planner_invite_unique unique(invite_code);
-create table private.planner_join_limits (
+alter table public.planner_classes add constraint planner_invite_format check(invite_code collate "C" ~ '^([A-Z]{5}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$');
+create unique index if not exists planner_invite_unique on public.planner_classes(invite_code);
+create table if not exists private.planner_join_limits (
  user_id uuid primary key references auth.users(id) on delete cascade,
  window_start timestamptz not null,
  attempts integer not null
@@ -29,7 +41,7 @@ create table private.planner_join_limits (
 revoke all on private.planner_join_limits from public,anon,authenticated;
 create or replace function private.planner_action(action text, cid uuid default null, payload jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path='' as $$
-declare uid uuid:=auth.uid(); c public.planner_classes; member_role text; result jsonb; p jsonb; item jsonb; attempts integer;
+declare uid uuid:=auth.uid(); c public.planner_classes; member_role text; result jsonb; p jsonb; item jsonb; attempt_count integer; submitted text;
 begin
  if uid is null then raise exception 'Anmeldung erforderlich'; end if;
  if action='create' then
@@ -44,11 +56,17 @@ begin
    if nullif(trim(payload->>'display_name'),'') is null then return jsonb_build_object('error','Bitte einen Anzeigenamen eingeben.'); end if;
    insert into private.planner_join_limits(user_id,window_start,attempts) values(uid,clock_timestamp(),1)
    on conflict(user_id) do update set
-     attempts=case when private.planner_join_limits.window_start < clock_timestamp()-interval '15 minutes' then 1 else private.planner_join_limits.attempts+1 end,
+     attempts=case when private.planner_join_limits.window_start < clock_timestamp()-interval '15 minutes' then 1 else least(private.planner_join_limits.attempts,5)+1 end,
      window_start=case when private.planner_join_limits.window_start < clock_timestamp()-interval '15 minutes' then clock_timestamp() else private.planner_join_limits.window_start end
-   returning planner_join_limits.attempts into attempts;
-   if attempts>5 then return jsonb_build_object('error','Zu viele Beitrittsversuche. Bitte in 15 Minuten erneut versuchen.'); end if;
-   select * into c from public.planner_classes where invite_code=upper(trim(payload->>'code')) for update;
+   returning planner_join_limits.attempts into attempt_count;
+   if attempt_count>5 then return jsonb_build_object('error','Zu viele Beitrittsversuche. Bitte in 15 Minuten erneut versuchen.'); end if;
+   submitted:=regexp_replace(payload->>'code','^[[:space:]]+|[[:space:]]+$','','g');
+   if submitted collate "C" ~ '^[A-Za-z]{5}$' then
+     submitted:=upper(submitted collate "C");
+   else
+     submitted:=lower(submitted collate "C");
+   end if;
+   select * into c from public.planner_classes where invite_code=submitted for update;
    if c.id is null then return jsonb_build_object('error','Ungültiger Klassencode.'); end if;
    insert into public.planner_members values(c.id,uid,trim(payload->>'display_name'),'viewer') on conflict do nothing;
    return jsonb_build_object('id',c.id);
@@ -92,3 +110,4 @@ begin
  end if;
  raise exception 'Unbekannte Aktion';
 end $$;
+commit;
