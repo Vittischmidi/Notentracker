@@ -31,7 +31,7 @@ for (const width of [360,1366]) test('Folgesemester vorbereiten und Lücke erken
   await expect(page.getByLabel('Semester am gewählten Datum')).toContainText('kein Semester');
   await page.getByRole('button',{name:'Lektion hinzufügen'}).click();
   const lesson=page.getByRole('dialog');
-  await expect(lesson.getByLabel('Semester',{exact:true})).toHaveValue('');
+  await expect(lesson.getByRole('combobox',{name:'Semester',exact:true})).toHaveValue('');
   await lesson.getByRole('button',{name:'Speichern',exact:true}).click();
   await expect(lesson).toBeVisible();
   const saved=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)!),STORAGE_KEY);
