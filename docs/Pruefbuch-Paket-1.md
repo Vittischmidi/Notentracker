@@ -28,3 +28,19 @@ In einem frischen Checkout von `preview/paket-1` mit Node 24 und npm zunächst `
 ## Grenzen
 
 Die Netzfehler und Revisionen wurden am HTTP-Übergang der echten App simuliert. Die Einladungstests führen die versionierten Datenbankfunktionen lokal in PGlite aus, einschliesslich altem UUID-Code, Rotation und Kollision. Eine neue Zwei-Konten-Passwortanmeldung mit echtem Supabase Auth, physische Touchgeräte, Screenreader, eine numerische Kontrastmessung und ein aktueller Figma-Abgleich sind in dieser Runde offen. Entwürfe leben im Arbeitsspeicher des Tabs. Ein kompletter Reload stellt Datum und Modi wieder her, verwirft aber offene Entwürfe. Für die Vorschau ist eine eigenständige lokale Installation vorgesehen.
+
+## Korrekturrunde zu Reload, Zeiteingabe und Klassenplan
+
+Basis ist der veröffentlichte Stand `ed329cfdc47e50fbd29d25119234204a9e87465e`. Die folgenden Ergebnisse gelten für `preview/paket-1-reload`, Code-Commit `c17ddde63062f5af4cadfffeb0826962c42bec7b`. Sie aktualisieren die ältere Angabe zur Lebensdauer offener Entwürfe.
+
+| Vorher in der unabhängigen Abnahme | Abnahme am korrigierten Stand |
+|---|---|
+| Reload verlor das Thema bei 360 und 1366 px. | Bei beiden Breiten Thema, manuelle Zeit und Notiz eingeben und den offenen Dialog neu laden. Der Dialog öffnet sich mit den Angaben. «Entwurf verwerfen» entfernt die lokale Kopie. Nach einem weiteren Reload und erneutem Öffnen ist das Thema leer. |
+| Nach Beginn 10:00 → 10:05 sprang ein manuelles Ende von 11:10 auf 10:50. Jede Zeitauswahl enthielt 288 Optionen. | Die nativen Zeitfelder haben fünf Minuten Schrittweite. Bei beiden Breiten blieb das Ende 11:10. Nach der Wahl von 30 Minuten ergab Beginn 11:00 ein Ende um 11:30. Bei 23:55 verlangt der Dialog eine gültige Endzeit am selben Tag. 10:03 löste die Schrittweitenprüfung aus. |
+| Der Klassenstundenplan fiel beim Reload auf den eigenen Plan zurück. | Auf Handy und Laptop blieb der geöffnete Klassenplan desselben Kontos ausgewählt. Bis zur Antwort erscheint ein Ladehinweis. Nach bestätigtem Wegfall der Klasse öffnet sich der eigene Plan mit Erklärung. Beim zweiten synthetischen Konto waren der eigene Plan ausgewählt und der fremde Entwurf unsichtbar. Während dieses Tests gab es null Schreibaufrufe an den Klassendienst. |
+
+**Gespeicherte Prüfung und Notiz.** Bei 390 px aus dem Kalender eine Klassenlektion wählen, eine Prüfung mit Notiz speichern und dieselbe Lektion erneut wählen. Die App öffnete die vorhandene Prüfung. Nach Reload zeigte der Klassenstundenplan einen Eintrag mit derselben Notiz. Der Test zählte insgesamt einen Schreibaufruf. Eine besondere Übernahme der Notiz ist nicht erforderlich.
+
+**Reproduktion.** Für diese Runde den Branch `preview/paket-1-reload` auschecken. Die lokale Vorschau mit `npm ci` und `node scripts/invite-preview.mjs` starten, wie oben beschrieben. Für den Kontowechsel zwei getrennte synthetische Konten verwenden.
+
+**Testgrenzen.** Die Regressionen liefen in Chromium mit synthetischen Konten und kontrollierten Klassenantworten. Der frühere unabhängige Test mit GoTrue, PostgreSQL und PostgREST ist für den Ausgangsstand bestätigt. Die native Systemtastatur auf physischen Android- und iOS-Geräten wurde in dieser Korrekturrunde nicht bedient. Der Tab-Speicher erlaubt die Wiederherstellung beim Reload. Für einen neuen Browser, ein anderes Gerät oder einen endgültig geschlossenen Tab gibt es keine Zusage zur Wiederherstellung.
