@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { initialData, dateKey, moveDate, occursOn, parseDate, remainingToday, type Occurrence, type PlannerData } from '../lib/planner';
+import { semestersOn, initialData, dateKey, moveDate, occursOn, parseDate, remainingToday, type Occurrence, type PlannerData } from '../lib/planner';
 import { useClasses } from '../lib/class-client';
 import { ClassSettings } from './class-settings';
 import { PlanningExceptions, OccurrenceEditor } from './planning-exceptions';
@@ -205,6 +205,7 @@ export default function PlannerApp({ initialPage = 'home' }: { initialPage?: Pag
   }
   if (!ready || !now || !cloud.authReady || restored !== owner) return <div className="boot"><span className="brand-mark">N</span><p>Dein Plan wird geladen …</p></div>;
   const today = dateKey(now);
+  const selectedSemesters = semestersOn(data.semesters,selectedDate || today);
   const time = now.toTimeString().slice(0, 5);
   const remaining = remainingToday(calendarData, now);
   const upcomingDates = new Set([...Array.from({ length: 8 }, (_, i) => moveDate(today, i)), ...calendarData.appointments.filter(a => a.date >= today).map(a => a.date)]);
@@ -229,6 +230,9 @@ export default function PlannerApp({ initialPage = 'home' }: { initialPage?: Pag
             </div>
           </>}
           {page === 'schedule' && <div className="schedule-controls"><select aria-label="Plan auswählen" value={scope} onChange={e => { setScope(e.target.value); setDetail(null); }}><option value="personal">Mein eigener Plan</option>{classScope && !activeClass && <option value={scope}>{cloud.classesReady ? 'Klasse nicht verfügbar' : 'Klassenplan wird geladen …'}</option>}{cloud.classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select><span className="scope-role">{activeClass ? activeClass.role === 'editor' ? 'Editor' : 'Zuschauer' : classScope ? 'Klassenplan wird geladen …' : 'Privat'}</span>{activeClass?.role === 'viewer' && <small className="scope-help">Wochenlektionen sind schreibgeschützt. Prüfungen und Ausfälle kannst du ergänzen.</small>}{activeClass && <button onClick={() => add(selectedDate || today, 'exam')}>Klassenprüfung hinzufügen</button>}<button aria-label="Stundenplan verwalten" aria-haspopup="dialog" onClick={() => setPlanMenu(true)}><Icon name="menu" /><span>Verwalten</span></button></div>}
+          {page === 'schedule' && data.semesters.length > 0 && <p className="hint" aria-label="Semester am gewählten Datum">
+            {selectedSemesters.length ? selectedSemesters.map(s => s.title + ' (' + s.start + ' bis ' + s.end + ')').join(' · ') : 'Am gewählten Datum ist kein Semester aktiv.'}
+          </p>}
           {(page === 'calendar' || (page === 'schedule' && (!classScope || activeClass))) && <CalendarView selected={selectedDate || today} setSelected={setSelectedDate} mode={page === 'schedule' ? scheduleMode : calendarMode} setView={mode => page === 'schedule' ? setScheduleMode(mode === 'day' ? 'day' : 'week') : setCalendarMode(mode)} data={page === 'calendar' ? calendarData : data} canEdit={canEdit} now={now} timetable={page === 'schedule'} open={openEntry} add={(date,kind) => { if (page === 'calendar') {setSelectedDate(date); setEntryMenu(true);} else add(date,kind); }} />}
           {page === 'account' && <ClassSettings cloud={cloud} openClass={id => { setScope(id); changePage('schedule'); }} />}
           {page === 'settings' && <Settings data={data} save={persist} theme={theme} setTheme={setTheme} storageError={error} />}
@@ -238,7 +242,7 @@ export default function PlannerApp({ initialPage = 'home' }: { initialPage?: Pag
     </div>
     <nav className="bottom-nav" aria-label="Mobile Navigation">{navigation.map(item => <button key={item.id} aria-label={item.name} title={item.name} aria-current={page === item.id ? 'page' : undefined} onClick={() => changePage(item.id)}><Icon name={item.icon} size={21} /><span>{item.name}</span></button>)}</nav>
     {notice && <div className="toast" role="status"><Icon name="check" size={16} />{notice}</div>}
-    {planMenu && !editor && <Modal title="Stundenplan verwalten" close={() => setPlanMenu(false)}><div className="entry-form"><button onClick={() => changePage('account')}>Konto & Klassen</button>{canEdit && <PlanningExceptions data={data} save={persistPlan} error={error} add={() => { setPlanMenu(false); setEditor({ kind: 'event', date: today, weekday: (parseDate(today).getDay() + 6) % 7 + 1, timetable: true }); }} />}<button onClick={() => changePage('settings')}>Darstellung & Sichtbarkeit</button><p className="hint">Zimmerwechsel und einzelne Ausfälle findest du direkt beim Öffnen einer Lektion.</p></div></Modal>}
+    {planMenu && !editor && <Modal title="Stundenplan verwalten" close={() => setPlanMenu(false)}><div className="entry-form"><button onClick={() => changePage('account')}>Konto & Klassen</button>{canEdit && <PlanningExceptions selectedDate={selectedDate || today} planLabel={activeClass?.name || 'Mein eigener Plan'} data={data} save={persistPlan} error={error} add={() => { setPlanMenu(false); setEditor({ kind: 'event', date: today, weekday: (parseDate(today).getDay() + 6) % 7 + 1, timetable: true }); }} />}<button onClick={() => changePage('settings')}>Darstellung & Sichtbarkeit</button><p className="hint">Zimmerwechsel und einzelne Ausfälle findest du direkt beim Öffnen einer Lektion.</p></div></Modal>}
     {entryMenu && <Modal title="Eintrag hinzufügen" close={() => setEntryMenu(false)}><p>{readableDate(selectedDate || today)}</p><div className="button-row">{(['exam','event'] as const).map(kind => <button key={kind} onClick={() => { setEntryMenu(false); add(selectedDate || today, kind); }}>{kind === 'exam' ? 'Prüfung' : 'Privater Termin'}</button>)}</div></Modal>}
     {editor && editorPlan && <Editor key={editorScope} request={editor} data={editorPlan} allowNewCategory={editorScope === 'personal' || editorClass?.role === 'editor'} onSave={saveEditor} storageError={error} remember={remember} close={() => finishDraft(true)} keepDraft={draft => { remember(draft); finishDraft(false); setNotice('Entwurf für diesen Einstieg behalten'); }}
       planLabel={editorClass?.name || 'Privat'} planOptions={page === 'calendar' && editor.kind === 'exam' && !editor.existing ? cloud.classes : undefined}

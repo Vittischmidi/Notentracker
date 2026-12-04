@@ -1,23 +1,43 @@
 'use client';
 import { useState } from 'react';
-import { dateKey, type PlannerData, type Occurrence } from '../lib/planner';
+import { addSemester, moveDate, dateKey, type PlannerData, type Occurrence } from '../lib/planner';
 import { Modal } from './ui';
 
-export function PlanningExceptions({ data, save, add, error = '' }: { data: PlannerData; save: (data: PlannerData) => boolean | Promise<boolean>; add: () => void; error?: string }) {
+export function PlanningExceptions({ data, save, add, planLabel, selectedDate, error = '' }: { data: PlannerData; save: (data: PlannerData) => boolean | Promise<boolean>; add: () => void; planLabel:string; selectedDate:string; error?: string }) {
   const [form, setForm] = useState<'vacation' | 'holiday' | 'closure' | 'semester' | null>(null);
   const [title, setTitle] = useState('');
   const [start, setStart] = useState(dateKey(new Date()));
   const [end, setEnd] = useState(dateKey(new Date()));
   const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [copyFrom, setCopyFrom] = useState('');
+  const ordered = [...data.semesters].sort((a,b) => a.start.localeCompare(b.start));
+  function startSemester() {
+    const lastEnd = ordered.reduce((latest,s) => s.end > latest ? s.end : latest,'');
+    const first = lastEnd ? moveDate(lastEnd,1) : selectedDate;
+    setStart(first); setEnd(first); setTitle(''); setCopyFrom(''); setMessage(''); setForm('semester');
+  }
   return <details className="planning-exceptions card"><summary>Ausnahmen & Schuljahr</summary>
     <p className="hint">Ferien, Feiertage und ganze freie Tage pausieren den Unterricht. Einzelne Zimmerwechsel findest du direkt bei der Lektion.</p>
-    <div className="button-row">{(['vacation', 'holiday', 'closure', 'semester'] as const).map((kind, i) => <button key={kind} onClick={() => { setTitle(''); setForm(kind); }}>{['Ferien', 'Feiertag', 'Ganzer Tag frei', 'Semester'][i]}</button>)}<button onClick={add}>Ausflug / Sonderlektion</button></div>
-    {[...data.periods, ...data.semesters].map(p => <div className="period-row" key={p.id}><span><strong>{p.title}</strong><small>{p.start} bis {p.end}{'kind' in p ? '' : ' · Semester'}</small></span><button disabled={busy} onClick={async () => { setBusy(true); try { await save({ ...data, periods: data.periods.filter(x => x.id !== p.id), semesters: data.semesters.filter(x => x.id !== p.id), lessons: data.lessons.map(l => l.semesterId === p.id ? { ...l, semesterId: undefined } : l) }); } finally { setBusy(false); } }}>Entfernen</button></div>)}
-    {form && <Modal title={form === 'semester' ? 'Semester eintragen' : 'Unterrichtsfreie Zeit'} close={() => setForm(null)}><form className="entry-form" onSubmit={async e => { e.preventDefault(); if (end < start) return; setBusy(true); try { const p = { id: crypto.randomUUID(), title: title.trim(), start, end }; if (await save(form === 'semester' ? { ...data, semesters: [...data.semesters, p] } : { ...data, periods: [...data.periods, { ...p, kind: form }] })) setForm(null); } finally { setBusy(false); } }}>
+    <div className="button-row">{(['vacation', 'holiday', 'closure', 'semester'] as const).map((kind, i) => <button key={kind} onClick={() => { if (kind === 'semester') startSemester(); else { setMessage(''); setTitle(''); setStart(selectedDate); setEnd(selectedDate); setForm(kind); } }}>{['Ferien', 'Feiertag', 'Ganzer Tag frei', data.semesters.length ? 'Folgesemester vorbereiten' : 'Semester'][i]}</button>)}<button onClick={add}>Ausflug / Sonderlektion</button></div>
+    {ordered.map(s => <div className="period-row" key={s.id}><span><strong>{s.title}</strong><small>{s.start} bis {s.end} · {s.end < dateKey(new Date()) ? 'Archiv' : s.start > dateKey(new Date()) ? 'Geplant' : 'Aktiv'}</small></span></div>)}
+    {data.periods.map(p => <div className="period-row" key={p.id}><span><strong>{p.title}</strong><small>{p.start} bis {p.end}</small></span><button disabled={busy} onClick={async () => { setBusy(true); try { await save({ ...data, periods: data.periods.filter(x => x.id !== p.id) }); } finally { setBusy(false); } }}>Entfernen</button></div>)}
+    {form && <Modal title={form === 'semester' ? 'Semester eintragen' : 'Unterrichtsfreie Zeit'} close={() => setForm(null)}><form className="entry-form" onSubmit={async e => {
+      e.preventDefault(); if (busy || end < start) return;
+      setBusy(true); setMessage('');
+      try {
+        const p = {id:crypto.randomUUID(), title:title.trim(), start,end};
+        const next = form === 'semester' ? addSemester(data,p,copyFrom) : {...data,periods:[...data.periods,{...p,kind:form}]};
+        if (await save(next)) setForm(null);
+      } catch (e) { setMessage(e instanceof Error ? e.message : 'Speichern fehlgeschlagen.'); }
+      finally { setBusy(false); }
+    }}>
       <label>Bezeichnung<input required maxLength={100} value={title} onChange={e => setTitle(e.target.value)} /></label>
       <label>Von<input required type="date" value={start} onChange={e => { setStart(e.target.value); if (e.target.value > end) setEnd(e.target.value); }} /></label>
       <label>Bis einschliesslich<input required type="date" min={start} value={end} onChange={e => setEnd(e.target.value)} /></label>
-      {form === 'semester' && <p className="hint">Ordne Wochenlektionen diesem Semester im Lektionsformular zu. Bestehende Lektionen bleiben unverändert.</p>}
+      {form === 'semester' && <><p className="hint">Plan: {planLabel}. Neue Wochenlektionen übernehmen das Semester des ausgewählten Datums.</p>
+        {ordered.length > 0 && <label>Wochenlektionen übernehmen<select value={copyFrom} onChange={e => setCopyFrom(e.target.value)}><option value="">Mit leerem Semester beginnen</option>{ordered.map(s => <option key={s.id} disabled={s.end >= start} value={s.id}>{s.title}</option>)}</select><small>Kopiert nur Wochenlektionen des gewählten Semesters. Prüfungen und einzelne Änderungen bleiben im bisherigen Plan.</small></label>}</>}
+      {message && <p role="alert" className="error">{message}</p>}
       {error && <p role="alert" className="error">{error}</p>}
       <button className="primary" disabled={busy}>Speichern</button>
     </form></Modal>}

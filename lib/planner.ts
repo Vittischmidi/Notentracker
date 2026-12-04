@@ -87,6 +87,22 @@ export function minutes(time: string): number {
 export function clock(total: number): string {
   return String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
 }
+export function semestersOn(semesters: Semester[], date: string): Semester[] {
+  return semesters.filter(s => s.start <= date && date <= s.end);
+}
+
+export function addSemester(data: PlannerData, semester: Semester, copyFrom = ''): PlannerData {
+  if (!semester.title.trim() || !validDate(semester.start) || !validDate(semester.end) || semester.start > semester.end)
+    throw new Error('Bitte gib eine Bezeichnung und einen gültigen Zeitraum ein.');
+  const overlap = data.semesters.find(s => s.start <= semester.end && semester.start <= s.end);
+  if (overlap) throw new Error('Dieser Zeitraum überschneidet sich mit «' + overlap.title + '».');
+  if (copyFrom && !data.semesters.some(s => s.id === copyFrom && s.end < semester.start))
+    throw new Error('Zum Kopieren muss das Quellsemester vor dem neuen Semester enden.');
+  const copies = copyFrom ? data.lessons.filter(l => l.semesterId === copyFrom)
+    .map(l => ({...l, id:crypto.randomUUID(), semesterId:semester.id})) : [];
+  return {...data, semesters:[...data.semesters,semester], lessons:[...data.lessons,...copies]};
+}
+
 export function occursOn(data: PlannerData, date: string): Occurrence[] {
   const day = (parseDate(date).getDay() + 6) % 7 + 1;
   const appointments = data.appointments.filter(a => a.date === date);

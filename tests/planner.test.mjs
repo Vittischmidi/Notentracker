@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initialData, dateKey, moveDate, weekStart, monthDays, moveMonth, occursOn, layoutEvents, validateData, remainingToday, updateLesson } from '../lib/planner.ts';
+import { addSemester, semestersOn, initialData, dateKey, moveDate, weekStart, monthDays, moveMonth, occursOn, layoutEvents, validateData, remainingToday, updateLesson } from '../lib/planner.ts';
 import { average, pointsGrade, requiredGrade } from '../lib/grades.ts';
 
 test('Holidays cancel lessons and linked exams without removing private appointments; date overrides stay local', () => {
@@ -132,4 +132,32 @@ test('Linked exams follow edits and survive deleted or weekday-moved lessons wit
   assert.equal(removed.lessons.length, 0);
   assert.equal(removed.appointments[0].lessonId, undefined);
   assert.equal(removed.appointments[0].room, 'B301');
+});
+
+test('Semestergrenzen, Lücken, Archiv und Folgesemester erhalten historische Verknüpfungen', () => {
+  const old = initialData();
+  delete old.semesters;
+  const base = {id:'alt',title:'Mathematik',categoryId:'subject-0',weekday:2,start:'08:00',end:'08:45',teacher:'',room:'',notes:''};
+  old.lessons=[base];
+  const legacy=validateData(JSON.parse(JSON.stringify(old)));
+  const first={id:'a',title:'Herbst',start:'2026-12-01',end:'2026-12-08'};
+  const data=addSemester(legacy,first);
+  data.lessons.push({...base,id:'gebunden',semesterId:'a'});
+  data.appointments.push({...base,id:'pr',kind:'exam',lessonId:'gebunden',date:'2026-12-08',notes:'Lernziele'});
+  const next={id:'b',title:'Frühling',start:'2026-12-22',end:'2027-01-12'};
+  const copy=validateData(addSemester(data,next,'a'));
+  assert.equal(copy.lessons.length,3);
+  assert.deepEqual(copy.appointments,data.appointments);
+  assert.deepEqual(copy.lessons.slice(0,2),data.lessons);
+  assert.notEqual(copy.lessons[2].id,'gebunden');
+  assert.equal(copy.lessons[2].semesterId,'b');
+  assert.deepEqual(semestersOn(copy.semesters,'2026-12-15'),[]);
+  for(const date of [first.start,first.end,next.start,next.end]) assert.equal(semestersOn(copy.semesters,date).length,1);
+  assert.deepEqual(occursOn(copy,'2026-12-15').map(e=>e.id),['alt']);
+  assert.equal(occursOn(copy,first.start).length,2);
+  assert.equal(occursOn(copy,first.end).find(e=>e.id==='pr').cancelled,false);
+  assert.equal(occursOn(copy,next.start).length,2);
+  assert.throws(()=>addSemester(data,{...next,start:first.end}),/überschneidet/);
+  assert.doesNotThrow(()=>addSemester(data,{...next,start:moveDate(first.end,1)}));
+  assert.equal(addSemester(data,next).lessons.length,2);
 });

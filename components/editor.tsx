@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Modal } from './ui';
-import { moveDate, weekStart, occursOn, clock, minutes, palette, dateKey, parseDate, weekdays, lessonFields, updateLesson, type Appointment, type Lesson, type Occurrence, type PlannerData } from '../lib/planner';
+import { semestersOn, moveDate, weekStart, occursOn, clock, minutes, palette, dateKey, parseDate, weekdays, lessonFields, updateLesson, type Appointment, type Lesson, type Occurrence, type PlannerData } from '../lib/planner';
 export type ExamDraft = {
   id: string; plan: string; title: string; notes: string; date: string; start: string; end: string;
   teacher: string; room: string; lessonId: string; categoryId: string; categoryName: string; baseline?: string; duration?: number | null;
@@ -23,7 +23,10 @@ export function Editor({ request, data, onSave, close, storageError, allowNewCat
   const [busy, setBusy] = useState(false);
   const specialEvent = request.timetable || data.appointments.find(a => a.id === original?.id)?.timetable;
   const [replaceDay, setReplaceDay] = useState(data.periods.some(p => p.id === 'event-day:' + original?.id));
-  const [semesterId, setSemesterId] = useState(lesson?.semesterId || '');
+  const matchingSemesters = semestersOn(data.semesters, request.date);
+  const [semesterId, setSemesterId] = useState(original ? lesson?.semesterId || ''
+    : matchingSemesters.length === 1 ? matchingSemesters[0].id : '');
+  const semesterRequired = request.kind === 'lesson' && !original && data.semesters.length > 0;
   const preset = data.lessons.find(row => row.id === request.lessonId);
   const currentRecord = original?.kind === 'lesson' ? lesson : data.appointments.find(row => row.id === original?.id);
   const [initialRecord] = useState(() => draft?.baseline ?? JSON.stringify(currentRecord));
@@ -96,6 +99,11 @@ export function Editor({ request, data, onSave, close, storageError, allowNewCat
     const common = { id: entryId, categoryId: category.id, title: resolvedTitle, start, end: finish, teacher: teacher.trim(), room: room.trim(), notes: notes.trim() };
     let next: PlannerData;
     if (kind === 'lesson') {
+      const semester = data.semesters.find(s => s.id === semesterId);
+      if ((semesterRequired || semesterId) && !semester) { setError('Wähle das Semester für diese Wochenlektion.'); return; }
+      if (semester && semesterId !== lesson?.semesterId && data.appointments.some(a => a.lessonId === entryId && (a.date < semester.start || a.date > semester.end))) {
+        setError('Eine verknüpfte Prüfung liegt ausserhalb dieses Semesters. Behalte die Zuordnung oder lege eine separate Wochenlektion an.'); return;
+      }
       const value: Lesson = { ...common, weekday, ...(semesterId ? { semesterId } : {}) };
       next = updateLesson(data, value.id, value);
     } else {
@@ -141,7 +149,16 @@ export function Editor({ request, data, onSave, close, storageError, allowNewCat
       {categoryId === 'other' && <label>Neues Fach<input maxLength={60} required value={categoryName} onChange={e => setCategoryName(e.target.value)} placeholder="z. B. Geschichte" /><small className="hint">Eine passende Farbe wird automatisch zugeteilt.</small></label>}
       </>}
       <label>{kind === 'event' ? 'Bezeichnung' : 'Thema (optional)'}<input required={kind === 'event'} maxLength={100} value={title} onChange={e => setTitle(e.target.value)} placeholder={kind === 'event' ? 'z. B. Zahnarzt oder Treffen' : 'Ohne Eingabe wird der Fachname verwendet'} /></label>
-      {kind === 'lesson' && data.semesters.length > 0 && <label>Semester<select value={semesterId} onChange={e => setSemesterId(e.target.value)}><option value="">Ohne zeitliche Begrenzung</option>{data.semesters.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select></label>}
+      {kind === 'lesson' && data.semesters.length > 0 && <>
+        <label>Semester<select required={semesterRequired} value={semesterId} onChange={e => setSemesterId(e.target.value)}
+          aria-describedby={semesterRequired && matchingSemesters.length !== 1 ? 'semester-choice-hint' : undefined}>
+          <option value="">{semesterRequired ? 'Semester wählen' : 'Ohne zeitliche Begrenzung'}</option>
+          {data.semesters.map(s => <option key={s.id} value={s.id}>{s.title} · {s.start} bis {s.end}</option>)}
+        </select></label>
+        {semesterRequired && matchingSemesters.length !== 1 && <small id="semester-choice-hint">{matchingSemesters.length
+          ? 'Mehrere gespeicherte Semester umfassen dieses Datum. Wähle das passende Semester.'
+          : 'Am gewählten Datum ist kein Semester aktiv. Wähle bewusst einen Zeitraum für die Wochenlektion.'}</small>}
+      </>}
       {kind === 'lesson' && <label>Wochentag<select value={weekday} onChange={e => setWeekday(Number(e.target.value))}>{weekdays.slice(0, 5).map((name, i) => <option value={i + 1} key={name}>{name}</option>)}</select></label>}
       {!linkedLesson && <>
       <div className="form-pair"><TimeSelect label="Beginn" legacy={source?.start} value={start} onChange={value => { setStart(value); if (kind !== 'lesson' && value && duration !== null) setEnd(minutes(value) + duration < 1440 ? clock(minutes(value) + duration) : ''); }} />
