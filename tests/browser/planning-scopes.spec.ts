@@ -25,7 +25,9 @@ test('Empty weekdays share 06:00 to 17:00 and holidays persist', async ({ page }
 });
 test('Private calendar events are opt in for the personal timetable', async ({ page }) => {
   await page.goto('/'); await go(page, 'Kalender');
-  await page.getByRole('button', { name: 'Persönlichen Termin hinzufügen' }).click();
+  await page.getByRole('button',{name:'Eintrag hinzufügen'}).click();
+  await page.getByRole('button',{name:'Privater Termin', exact:true}).click();
+  await expect(page.getByRole('dialog').getByLabel('Zimmer oder Ort')).not.toBeVisible();
   await page.getByLabel('Bezeichnung', {exact:true}).fill('Privater Termin');
   await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(page.locator('.month-agenda')).toContainText('Privater Termin');
@@ -52,7 +54,8 @@ test('A dated room change leaves the weekly structure intact and a trip can repl
   await page.getByLabel('Regulären Unterricht an diesem Tag ausfallen lassen').check();
   await page.getByRole('button',{name:'Speichern',exact:true}).click();
   await expect(page.locator('.day-status')).toContainText('Klassenausflug');
-  await expect(page.getByRole('button',{name:'Mathematik, 10:00 bis 10:45, ausgefallen',exact:true})).toBeVisible();
+  await page.getByText('1 ausgefallene Einträge').click();
+  await expect(page.locator('.compact-day details .agenda-entry')).toContainText('Ausgefallen');
   await page.getByRole('button',{name:'Woche',exact:true}).click();
   await page.getByRole('button',{name:'Nächster Zeitraum'}).click();
   await page.getByRole('button',{name:'Mathematik, 10:00 bis 10:45',exact:true}).click();
@@ -102,4 +105,60 @@ test('Konto aus der App öffnen und zwischen Anmeldung und Registrierung wechsel
   await page.getByRole('button', {name:'Registrieren'}).click();
   await expect(page.getByLabel('Anzeigename')).toBeVisible();
   await expect(page.getByRole('link', {name:/E-Mail bestätigen/})).toHaveAttribute('href', '/konto/bestaetigen');
+});
+
+test('Kalender und Stundenplan verwenden dieselbe Klassenlektion und dasselbe Speicherziel', async ({page}) => {
+  const personal = initialData(), shared = initialData();
+  const lesson = {id:'same-id',categoryId:'subject-1',title:'Klassenlektion',weekday:2,start:'13:05',end:'13:15',teacher:'',room:'K201',notes:''};
+  shared.lessons=[lesson];
+  personal.lessons=[{...lesson,title:'Privatlektion',room:'Privatzimmer'}];
+  await page.addInitScript(({personal,key}) => {
+    localStorage.setItem(key,JSON.stringify(personal));
+    sessionStorage.setItem('notentracker.auth.session',JSON.stringify({access_token:'fixture',expires_at:9999999999,user:{id:'viewer',email:'viewer@example.invalid'}}));
+  },{personal,key:STORAGE_KEY});
+  const writes: typeof shared[] = [];
+  await page.route('https://accounts.example.invalid/**',async route => {
+    const url=route.request().url();
+    if (url.includes('planner_classes')) return route.fulfill({json:[{id:'group',name:'Testklasse',owner_id:'owner',revision:1,plan:shared}]});
+    if (url.includes('planner_members')) return route.fulfill({json:[{class_id:'group',role:'viewer'}]});
+    const body=route.request().postDataJSON();
+    expect(body.cid).toBe('group');
+    writes.push(body.payload.plan);
+    return route.fulfill({json:{revision:2,plan:body.payload.plan}});
+  });
+  await page.goto('/'); await go(page,'Kalender');
+  async function calendarExam(){
+    await page.getByRole('button',{name:'Eintrag hinzufügen',exact:true}).click();
+    await page.getByRole('button',{name:'Prüfung',exact:true}).click();
+  }
+  await calendarExam();
+  const plans=page.getByLabel('Prüfung eintragen in'), links=page.getByLabel('Mit Lektion verknüpfen');
+  await expect(links).toContainText('Privatlektion');
+  await plans.selectOption('group');
+  await expect(links).toContainText('Klassenlektion');
+  await expect(links).not.toContainText('Privatlektion');
+  await links.selectOption('same-id');
+  await expect(page.locator('.linked-lesson-preview')).toContainText('K201');
+  await page.getByLabel('Datum',{exact:true}).fill('2026-12-02');
+  await expect(links).toHaveValue('');
+  await expect(links).not.toContainText('Klassenlektion');
+  await page.getByLabel('Datum',{exact:true}).fill('2026-12-01');
+  await links.selectOption('same-id');
+  await page.getByRole('button',{name:'Prüfung speichern'}).click();
+  expect(writes[0].appointments[0]).toMatchObject({lessonId:'same-id',room:'K201',date:'2026-12-01'});
+  expect(JSON.stringify(writes)).not.toContain('Privatzimmer');
+  expect(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)!).appointments.length,STORAGE_KEY)).toBe(0);
+  await calendarExam(); await plans.selectOption('group'); await links.selectOption('same-id');
+  await expect(page.getByRole('dialog',{name:'Prüfung',exact:true})).toContainText('K201');
+  await expect(page.getByRole('button',{name:'Bearbeiten',exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Schliessen',exact:true}).click();
+  await expect(page.locator('.scope-role')).toBeVisible();
+  await expect(page.locator('.scope-help')).toContainText('Wochenlektionen');
+  await page.getByRole('button',{name:'Woche',exact:true}).click();
+  const week=page.locator('.whole-week');
+  expect(await week.evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual(390);
+  await week.getByRole('button',{name:'Tagesansicht 1. Dezember 2026'}).click();
+  await page.locator('.proportional-lesson').click();
+  await expect(page.getByRole('dialog',{name:'Prüfung',exact:true})).toContainText('K201');
+  expect(writes).toHaveLength(1);
 });

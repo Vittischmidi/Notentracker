@@ -425,3 +425,18 @@ input[type="color"] { padding:3px; width:80px; min-height:42px; cursor:pointer; 
  .single-day .proportional-lesson .lesson-info strong { font-size:12px; }
  .single-day .proportional-lesson .lesson-info small { font-size:10px; margin-top:2px; }
 }
+
+.week-day-jump { display:none }
+@media (max-width:700px) {
+  .schedule-controls { flex-wrap:wrap }
+  .schedule-controls .scope-role { display:inline }
+  .scope-help { flex-basis:100%; color:var(--muted) }
+  .compact-timetable.whole-week { grid-template-columns:repeat(5,minmax(0,1fr)); gap:2px; overflow:visible }
+  .whole-week .compact-day { min-width:0; padding:2px; overflow-wrap:anywhere }
+  .whole-week .compact-day > header > :not(button) { display:none }
+  .whole-week .week-day-jump { display:block; width:100%; min-height:44px; padding:2px }
+  .whole-week .track-tick span { display:none }
+  .short-lesson-details button, .compact-day details summary { min-height:44px }
+}
+
+@media (max-width:700px) { .page-calendar .top-add { width:auto; padding-inline:12px } .page-calendar .top-add span { display:inline } }

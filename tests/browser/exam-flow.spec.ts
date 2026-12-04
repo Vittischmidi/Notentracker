@@ -9,7 +9,7 @@ async function navigate(page: Page, name: string) {
 for (const width of [390, 1366]) {
   test.describe('Vorschau ' + width, () => {
     test.use({ viewport: {width, height: 844}, hasTouch: width === 390 });
-    for (const count of [10, 11]) test(count + ' parallele Lektionen, zwei Aktionen bis zur Prüfung', async ({page}) => {
+    for (const count of [10, 11]) test(count + ' parallele Lektionen, Prüfung aus den Lektionsdetails', async ({page}) => {
       const data = initialData();
       data.lessons = Array.from({length: count}, (_, i) => ({
         id: 'lesson-' + i, categoryId: 'subject-1', title: 'Deutsch ' + i, weekday: 2,
@@ -27,7 +27,8 @@ for (const width of [390, 1366]) {
         await expect(page.getByRole('dialog')).toContainText('13:15–14:00');
         await page.getByRole('button', {name:'Schliessen', exact:true}).click();
       }
-      const action = page.getByRole('button', {name:'Prüfung eintragen · Deutsch 0 · 13:15', exact:true});
+      await list.getByRole('button',{name:/Deutsch 0/}).click();
+      const action = page.getByRole('button', {name:'Prüfung eintragen', exact:true});
       if (width === 390) await action.tap(); else await action.click();
       const dialog = page.getByRole('dialog');
       await expect(dialog.getByLabel('Datum', {exact:true})).toHaveValue('2026-12-01');
@@ -78,12 +79,14 @@ test('Kalender übernimmt den Samstag bei Kopf- und Tagesaktionen in allen Ansic
     const dayAction = mode === 'Monat' ? 'Prüfung am ausgewählten Tag hinzufügen' : 'Prüfung hinzufügen am 5. Dezember 2026';
     for (const action of [page.locator('.top-add'), page.getByRole('button',{name:dayAction,exact:true})]) {
       await action.click();
+      if (await dialog.getByRole('button',{name:'Prüfung',exact:true}).count()) await dialog.getByRole('button',{name:'Prüfung',exact:true}).click();
       await expect(dialog.getByLabel('Datum',{exact:true})).toHaveValue('2026-12-05');
       await expect(dialog.getByLabel('Mit Lektion verknüpfen')).toHaveValue('');
       await dialog.getByRole('button',{name:'Abbrechen'}).click();
     }
   }
   await page.locator('.top-add').click();
+  await dialog.getByRole('button',{name:'Prüfung',exact:true}).click();
   await dialog.getByLabel('Fach oder Kategorie').selectOption('subject-1');
   await dialog.getByLabel('Thema (optional)').fill('Grammatik');
   await dialog.getByLabel('Notizen').fill('Kapitel zwei');

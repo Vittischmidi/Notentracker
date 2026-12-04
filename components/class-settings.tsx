@@ -22,7 +22,7 @@ export function ClassSettings({ cloud, openClass }: { cloud: ClassConnection; op
         <button className="primary" disabled={busy}>{signup ? 'Konto erstellen' : 'Jetzt anmelden'}</button>
         <a href="/konto/bestaetigen">E-Mail bestätigen oder neuen Link anfordern</a>
       </form></article> : <>
-      <article className="card account-profile"><span className="avatar">{(cloud.session.user.user_metadata?.display_name || cloud.session.user.email).slice(0, 1).toUpperCase()}</span><div><h2>{cloud.session.user.user_metadata?.display_name || 'Mein Konto'}</h2><p>{cloud.session.user.email}</p></div><button disabled={busy} onClick={() => void run(async () => { setRoster(null); await cloud.logout(); })}>Abmelden</button></article>
+      <article className="card account-profile"><span className="avatar">{(cloud.session.user.user_metadata?.display_name || cloud.session.user.email).slice(0, 1).toUpperCase()}</span><div><h2>{cloud.session.user.user_metadata?.display_name || 'Mein Konto'}</h2><p>{cloud.session.user.email}</p></div><button disabled={busy} onClick={() => void run(async () => { setRoster(null); await cloud.logout(); setSignup(false); setPassword(''); })}>Abmelden</button></article>
       <article className="card"><div className="section-title"><h2>Meine Klassen</h2><button disabled={busy} onClick={() => void run(cloud.refresh)}>Aktualisieren</button></div>
         <p className="hint">Klassenpläne sind gemeinsam. Dein persönlicher Kalender und deine Noten bleiben auf diesem Gerät und werden nie mit der Klasse geteilt.</p>
         {cloud.classes.length === 0 && <p className="hint">Du bist noch in keiner Klasse.</p>}

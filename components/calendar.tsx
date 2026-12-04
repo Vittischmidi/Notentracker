@@ -73,10 +73,10 @@ function TimeGrid({ dates, entries, data, now, open, mobileDay, focusDate, add }
     </div>
   </div>;
 }
-export function CalendarView({ data, now, timetable, open, add, addExam, selected, setSelected, mode, setView, canEdit = true }: {
+export function CalendarView({ data, now, timetable, open, add, selected, setSelected, mode, setView, canEdit = true }: {
   data: PlannerData; now: Date; timetable: boolean; open: (entry: Occurrence) => void;
   add: (date: string, kind: 'lesson' | 'exam' | 'event') => void; canEdit?: boolean;
-  addExam: (lesson: Occurrence) => void; selected: string; setSelected: (date: string) => void; mode?: 'day' | 'week' | 'month'; setView: (mode: 'day' | 'week' | 'month') => void;
+  selected: string; setSelected: (date: string) => void; mode?: 'day' | 'week' | 'month'; setView: (mode: 'day' | 'week' | 'month') => void;
 }) {
   const preferred = mode ?? (timetable ? data.preferences.timetableView : data.preferences.calendarView);
   const view = timetable && preferred === 'month' ? 'week' : preferred;
@@ -109,7 +109,7 @@ export function CalendarView({ data, now, timetable, open, add, addExam, selecte
     </div>
     {((timetable && view === 'day') || (!timetable && view === 'week' && compact)) && <div className="week-picker" style={{ '--days': week.length } as CSSProperties}>{week.map(d => <button key={d} aria-pressed={d === focus} onClick={() => setSelected(d)}><small>{weekdays[(parseDate(d).getDay() + 6) % 7].slice(0, 2)}</small><b>{parseDate(d).getDate()}</b><i className={d === dateKey(now) ? 'today-dot' : ''} /></button>)}</div>}
     {!timetable && <p className="hint calendar-hint">Dein persönlicher Kalender. Private Termine bleiben bei dir.</p>}
-    {timetable ? <CompactTimetable addExam={addExam} dates={shownDates} data={data} now={now} open={open} week={view === 'week'} /> : view === 'month' ? <div className="month-and-agenda">
+    {timetable ? <CompactTimetable chooseDay={date => { setSelected(date); setView('day'); }} dates={shownDates} data={data} now={now} open={open} week={view === 'week'} /> : view === 'month' ? <div className="month-and-agenda">
       <div className="month-grid">
         {weekdays.map(day => <span className="month-weekday" key={day}>{day.slice(0, 2)}</span>)}
         {monthDays(selected).map(day => {
@@ -122,11 +122,10 @@ export function CalendarView({ data, now, timetable, open, add, addExam, selecte
       </div>
       <div className="month-agenda"><div className="section-title"><h2>{readableDate(selected, true)}</h2><button className="icon-button" aria-label="Prüfung am ausgewählten Tag hinzufügen" onClick={() => add(selected, 'exam')}><Icon name="plus" /></button></div><Agenda data={data} entries={examEntries(selected)} open={open} empty="Keine Termine an diesem Tag." /></div>
     </div> : <TimeGrid add={add} dates={shownDates} entries={occurrences} data={data} now={now} open={open} mobileDay={onlyDay} focusDate={focus} />}
-    {!timetable && <button onClick={() => add(focus, 'event')}>Persönlichen Termin hinzufügen</button>}
-    {(!timetable || canEdit) && <button className="primary calendar-add" onClick={() => add(focus, timetable ? 'lesson' : 'exam')}><Icon name="plus" size={17} />{timetable ? 'Lektion hinzufügen' : 'Prüfung hinzufügen'}</button>}
+    {timetable && canEdit && <button className="primary calendar-add" onClick={() => add(focus, timetable ? 'lesson' : 'exam')}><Icon name="plus" size={17} />{timetable ? 'Lektion hinzufügen' : 'Prüfung hinzufügen'}</button>}
   </section>;
 }
-function CompactTimetable({ dates, data, now, open, week, addExam }: { addExam: (lesson: Occurrence) => void; dates: string[]; data: PlannerData; now: Date; open: (entry: Occurrence) => void; week: boolean }) {
+function CompactTimetable({ dates, data, now, open, week, chooseDay }: { chooseDay: (date:string) => void; dates: string[]; data: PlannerData; now: Date; open: (entry: Occurrence) => void; week: boolean }) {
   const today = dateKey(now), current = now.getHours() * 60 + now.getMinutes();
   const days = dates.map(date => ({ date, entries: occursOn(data, date).filter(e => (e.kind === 'lesson' || e.kind === 'exam' || data.appointments.find(a => a.id === e.id)?.timetable || data.showPersonalEventsInTimetable) && (data.preferences.showCancelled || !e.cancelled)) }));
   const first = 6 * 60;
@@ -134,14 +133,17 @@ function CompactTimetable({ dates, data, now, open, week, addExam }: { addExam: 
   const scale = 1;
   const ticks = [first, ...Array.from({ length: 24 }, (_, i) => i * 60).filter(t => t > first + 15 && t < last - 15), last];
   return <div className={'compact-timetable ' + (week ? 'whole-week' : 'single-day')}>
-    {days.map(({ date, entries }) => {
+    {days.map(({ date, entries: dayEntries }) => {
+      const closed = data.periods.some(p => p.start <= date && p.end >= date);
+      const hidden = closed ? dayEntries.filter(e => e.cancelled) : [];
+      const entries = closed ? dayEntries.filter(e => !e.cancelled) : dayEntries;
       const crowded = layoutEvents(entries).some(item => item.columns >= 5);
-      const lessonActions = entries.filter(entry => entry.kind === 'lesson' && !entry.cancelled);
       return <article className={'compact-day ' + (date === today ? 'today-column' : '')} key={date}>
-        <header><h2>{weekdays[(parseDate(date).getDay() + 6) % 7]}</h2><span>{readableDate(date, true)}</span></header>
+        <header>{week && <button className="week-day-jump" onClick={() => chooseDay(date)} aria-label={'Tagesansicht '+readableDate(date)}>{weekdays[(parseDate(date).getDay()+6)%7].slice(0,2)} {parseDate(date).getDate()}.</button>}<h2>{weekdays[(parseDate(date).getDay() + 6) % 7]}</h2><span>{readableDate(date, true)}</span></header>
         <div className="day-status" hidden={!days.some(day => data.periods.some(p => p.start <= day.date && p.end >= day.date))}>{data.periods.filter(p => p.start <= date && p.end >= date).map(p => <span key={p.id}>{p.title}</span>)}</div>
-                {crowded && <details><summary>{entries.length} Einträge anzeigen</summary><Agenda entries={entries} data={data} open={open} /></details>}
-        {!crowded && <div className="lesson-track" style={{ height: (last - first) * scale }}>
+        {!!hidden.length && <details><summary>{hidden.length} ausgefallene Einträge</summary><Agenda entries={hidden} data={data} open={open} /></details>}
+        {crowded && <details><summary>{entries.length} Einträge anzeigen</summary><Agenda entries={entries} data={data} open={open} /></details>}
+        {!crowded && (!closed || !!entries.length) && <div className="lesson-track" style={{ height: (last - first) * scale }}>
           {ticks.map(t => <div className="track-tick" key={t} style={{ top: (t - first) * scale }}><span>{clock(t)}</span></div>)}
           {layoutEvents(entries.filter(e => minutes(e.end) > first && minutes(e.start) < last)).map(({ event: entry, column, columns }) => {
             const duration = minutes(entry.end) - minutes(entry.start);
@@ -157,7 +159,6 @@ function CompactTimetable({ dates, data, now, open, week, addExam }: { addExam: 
         </div>}
         {entries.filter(e => minutes(e.start) < first || minutes(e.end) > last).map(e => <button className="outside-hours" key={e.key} onClick={() => open(e)}>{e.start} bis {e.end} · {e.title} (ausserhalb des Rasters)</button>)}
         {date === today && (current < first || current > last) && <div className="compact-now" aria-label={'Aktuelle Zeit ' + clock(current)}><i /><span>{clock(current)} · Jetzt</span></div>}
-        {lessonActions.map(entry => <button key={entry.key} className="text-button" aria-label={'Prüfung eintragen · ' + entry.title + ' · ' + entry.start} onClick={() => addExam(entry)}>Prüfung eintragen · {entry.title} · {entry.start}</button>)}
         {entries.some(e => minutes(e.end) - minutes(e.start) < 25) && <div className="short-lesson-details"><p className="hint">Kurze Einträge</p>{entries.filter(e => minutes(e.end) - minutes(e.start) < 25).map(entry => <button key={entry.key} style={categoryStyle(data.categories.find(c => c.id === entry.categoryId))} onClick={() => open(entry)} aria-label={'Details: ' + entry.title}><span className="subject-dot" /><span><strong>{entry.title}</strong><small>{entry.start}–{entry.end} · {minutes(entry.end) - minutes(entry.start)} Min.{entry.cancelled ? ' · Ausgefallen' : ''}</small></span><Icon name="right" size={14} /></button>)}</div>}
       </article>;
     })}

@@ -37,7 +37,8 @@ test('mobile lesson, dated cancellation, exam editing and persistence', async ({
   await expect(page.locator('[aria-label="Aktuelle Zeit 10:15"]')).toHaveCount(0);
   await navigate(page, 'Kalender');
   await page.getByRole('button', { name: 'Monat', exact: true }).click();
-  await page.getByRole('button', { name: 'Prüfung hinzufügen', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Eintrag hinzufügen', exact: true }).click();
+  await page.getByRole('button',{name:'Prüfung',exact:true}).click();
   await dialog.getByLabel('Thema (optional)').fill('Bruchrechnen Test');
   await dialog.getByLabel('Beginn').selectOption('11:00');
   await dialog.getByLabel('Ende', { exact: true }).selectOption('11:45');
