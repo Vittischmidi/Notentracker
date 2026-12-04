@@ -28,3 +28,15 @@ Die echte App mit lokalem Kontendienst öffnet unter `http://127.0.0.1:4130`. F�
 - Für Semester ist kein nachträgliches Bearbeiten der Grenzen vorgesehen. Bestehende überlappende Altdaten bleiben lesbar und verlangen eine Auswahl. Der Schutz vor neuen Überschneidungen sitzt im Formular der App. Die Tests verwendeten Browserfenster in Handybreite; physische Geräte und eine gehostete Vorschau waren nicht Teil der Abnahme.
 
 Die beiden Prüfungen der Pflichtauswahl verwenden die zugängliche Rolle «combobox» mit dem Namen «Semester». Beide Breiten und der Altsicherungsimport bestanden im separaten Lauf. Der Anwendungsquellstand entspricht weiterhin dem oben genannten Code-Commit.
+
+## Korrektur gespeicherter Semester
+
+Der Fix liegt auf `preview/semester-korrektur`. Ausgangspunkt ist `91c02139b9ac509f220ad9306ff415a1e40c4709`, der Anwendungs- und Testcommit ist `3ab99a9c58e1ea2d8f803c2f1f0895ae0e9b5960`. Für die lokale Vorschau diesen Branch auschecken und die Startbefehle oben verwenden.
+
+**Alltagsfall.** Unter Stundenplan → Verwalten → Ausnahmen & Schuljahr das betroffene Semester bearbeiten. Der Dialog nennt den Plan und zeigt die zugeordneten Wochenlektionen mit Wochentag und Zeit sowie die verknüpften Prüfungen mit Datum. Die Vorschau aktualisiert sich während der Eingabe. Beim Speichern wird der neue Zeitraum einschliesslich seiner beiden Grenztage gegen alle anderen Semester desselben Plans geprüft.
+
+**Abnahme bei 360 und 1366 px.** Im Test gehörten zum Semester eine Prüfung am 8. Dezember und eine Zimmeränderung am 15. Dezember. Beim Verkürzen auf den 7. Dezember erklärte der Dialog die betroffene Prüfung und sperrte Speichern. Beim Verkürzen auf den 14. Dezember schützte er die Einzeländerung. Ein Ende am ersten Tag des Folgeplans wurde wegen der Überschneidung abgelehnt. Das Ende am 15. Dezember wurde angenommen. Nach Reload stimmten Semester-ID, Folgeplan, Wochenlektionen einschliesslich Kopie und unbegrenzter Altlektion sowie Prüfungsverknüpfung, Notiz und Einzeländerung weiterhin mit den Testdaten überein. In der Lücke nennt der Lektionseditor das ausdrücklich gewählte Zielsemester.
+
+**Klassenrollen.** Zwei synthetische Passwortkonten nutzten lokales GoTrue, PostgreSQL und PostgREST bei 390 px. Der Besitzer korrigierte das Ende vom 18. auf den 21. Dezember im benannten Klassenplan. Der Zuschauer sah nach Reload das neue Enddatum und hatte keine Bearbeitungsaktion. Reproduzierbar mit dem separaten Rollentest oben.
+
+**Grenzen.** Das Anpassen einer Grenze ändert die historische oder zukünftige Anzeige der betroffenen normalen Wochenlektionen entsprechend dem gewählten Zeitraum. Bisher enthaltene Prüfungen, Einzeländerungen und Ausfälle müssen innerhalb der korrigierten Grenzen bleiben. Eine Fehlzuordnung mit einem solchen Eintrag lässt sich daher nicht allein durch Verkürzen beheben. Physische Mobilgeräte und ein gehosteter Preview wurden in dieser Runde nicht geprüft.
