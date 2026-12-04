@@ -10,13 +10,14 @@ export function sharedFields(data: PlannerData) {
 }
 export function useClasses() {
   const [session, setSession] = useState<Session | null>(null);
+  const [classesReady, setClassesReady] = useState(false);
   const [classes, setClasses] = useState<SharedClass[]>([]);
   const [error, setError] = useState('');
   const epoch = useRef(0);
   const currentSession = useRef<Session | null>(null);
   const renewal = useRef<Promise<Session> | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  function changeSession(next: Session | null) { epoch.current++; currentSession.current = next; setSession(next); setClasses([]); }
+  function changeSession(next: Session | null) { epoch.current++; currentSession.current = next; setSession(next); setClassesReady(false); setClasses([]); }
   useEffect(() => {
     try { const raw = sessionStorage.getItem(sessionKey); if (raw) { const s = JSON.parse(raw); if (s.expires_at > Date.now() / 1000 || s.refresh_token) changeSession(s); else sessionStorage.removeItem(sessionKey); } } catch { setError('Die Anmeldung konnte nicht wiederhergestellt werden.'); } finally { setAuthReady(true); }
   }, []);
@@ -43,7 +44,7 @@ export function useClasses() {
           const existing = previous.find(c => c.id === item.id);
           return existing && existing.revision > item.revision ? { ...item, revision: existing.revision, plan: existing.plan } : item;
         }));
-        setError('');
+        setClassesReady(true); setError('');
         return next;
       }
     } catch (e) { if (generation === epoch.current) setError(e instanceof Error ? e.message : 'Klassen konnten nicht geladen werden.'); }
@@ -83,6 +84,6 @@ export function useClasses() {
     try { if (token) await request('/auth/v1/logout', {}, token); }
     finally { sessionStorage.removeItem(sessionKey); changeSession(null); setError(''); }
   }
-  return { session, authReady, classes, error, authenticate, logout, action, refresh, saveClass };
+  return { session, authReady, classesReady, classes, error, authenticate, logout, action, refresh, saveClass };
 }
 export type ClassConnection = ReturnType<typeof useClasses>;

@@ -18,7 +18,7 @@ const navigation: { id: Page; name: string; icon: IconName }[] = [
 export default function PlannerApp({ initialPage = 'home' }: { initialPage?: Page }) {
   const { data: personal, ready, error: localError, setError, save } = usePlanner();
   const cloud = useClasses();
-  const [scope, setScope] = useState('personal');
+  const [scope, setScopeState] = useState('personal');
   const [special, setSpecial] = useState<Occurrence | null>(null);
   const [editRevision, setEditRevision] = useState<number | null>(null);
   const [page, setPage] = useState<Page>(initialPage);
@@ -53,11 +53,74 @@ export default function PlannerApp({ initialPage = 'home' }: { initialPage?: Pag
   const [editorScope, setEditorScope] = useState('personal');
   const editorClass = cloud.classes.find(c => c.id === editorScope);
   const editorPlan = editorScope === 'personal' ? personal : editorClass?.plan;
-  const drafts = useRef(new Map<string, ExamDraft>());
-  const draftKey = (r: EditorRequest, target:string) => JSON.stringify([cloud.session?.user.id || 'guest',page === 'calendar' && !r.existing ? 'calendar' : target,r.existing?.id || r.lessonId || 'new',r.date]);
+  const owner = cloud.session?.user.id || 'guest';
+  const prefix = 'notentracker.tab.' + owner + '.';
+  const [restored, setRestored] = useState('');
+  const draftKey = (r: EditorRequest, target:string) => prefix + JSON.stringify([target, r.existing?.id || r.lessonId || 'new', r.date]);
+  const calendarDraftKey = (r:EditorRequest) => prefix+'calendar.'+r.date;
+  function setScope(value:string) {
+    setScopeState(value);
+    try { sessionStorage.setItem(prefix+'scope',value); } catch {}
+  }
+  useEffect(() => {
+    if (!cloud.authReady || restored === owner) return;
+    setRestored(owner);
+    setEditorState(null); setDetail(null); setSpecial(null);
+    try {
+      if (initialPage === 'home' && sessionStorage.getItem(prefix+'schedule') === 'open') setPage('schedule');
+      setScopeState(sessionStorage.getItem(prefix+'scope') || 'personal');
+      const active = JSON.parse(sessionStorage.getItem(prefix+'active') || 'null');
+      if (active?.request.kind === 'exam') {
+        const draft = JSON.parse(sessionStorage.getItem(draftKey(active.request,active.target)) || 'null');
+        if (draft?.plan === active.target) {
+          setPage(active.page); setEditorScope(active.target); setEditRevision(active.revision);
+          setEditorState({...active.request,draft});
+        }
+      }
+    } catch {}
+  }, [cloud.authReady, owner]);
+  useEffect(() => {
+    if (cloud.classesReady && scope !== 'personal' && !cloud.classes.some(c => c.id === scope)) {
+      setScope('personal');
+      setNotice('Die frühere Klasse ist nicht mehr verfügbar. Dein eigener Plan ist geöffnet.');
+    }
+  }, [scope,cloud.classesReady,cloud.classes]);
+  useEffect(() => {
+    if (restored !== owner) return;
+    try {
+      if (page === 'schedule') sessionStorage.setItem(prefix+'schedule','open');
+      else sessionStorage.removeItem(prefix+'schedule');
+    } catch {}
+  }, [restored, owner, page, prefix]);
+  function remember(draft:ExamDraft) {
+    if (!editor || restored !== owner) return;
+    try {
+      const {draft: omitted,...request} = editor;
+      sessionStorage.setItem(draftKey(request,editorScope),JSON.stringify(draft));
+      if (page === 'calendar' && !request.existing) sessionStorage.setItem(calendarDraftKey(request),editorScope);
+      sessionStorage.setItem(prefix+'active',JSON.stringify({request,target:editorScope,page,revision:editRevision}));
+    } catch { setError('Der Entwurf kann in diesem Tab nicht für das Neuladen gesichert werden.'); }
+  }
+  function finishDraft(discard:boolean) {
+    try {
+      sessionStorage.removeItem(prefix+'active');
+      if (discard && editor) {
+        sessionStorage.removeItem(draftKey(editor,editorScope));
+        if (page === 'calendar' && !editor.existing) sessionStorage.removeItem(calendarDraftKey(editor));
+      }
+    } catch {}
+    setEditorState(null);
+  }
   function setEditor(request: EditorRequest | null, target = classScope ? scope : 'personal') {
-    const cached = request?.kind === 'exam' && !request.draft ? drafts.current.get(draftKey(request,target)) : undefined;
+    let cached: ExamDraft | undefined;
+    try {
+      if (request?.kind === 'exam' && !request.draft) {
+        const savedPlan = page === 'calendar' && !request.existing ? sessionStorage.getItem(calendarDraftKey(request)) : null;
+        cached = JSON.parse(sessionStorage.getItem(draftKey(request,savedPlan || target)) || 'null');
+      }
+    } catch {}
     const destination = cached?.plan ?? target;
+    if (!request) finishDraft(false);
     setEditorScope(destination);
     setEditRevision(cloud.classes.find(c => c.id === destination)?.revision ?? null);
     setEditorState(request && cached ? {...request,draft:cached} : request);
@@ -140,7 +203,7 @@ export default function PlannerApp({ initialPage = 'home' }: { initialPage?: Pag
     document.querySelector('.main-scroll')?.scrollTo({ top: 0 });
     window.scrollTo({ top: 0 });
   }
-  if (!ready || !now) return <div className="boot"><span className="brand-mark">N</span><p>Dein Plan wird geladen …</p></div>;
+  if (!ready || !now || !cloud.authReady || restored !== owner) return <div className="boot"><span className="brand-mark">N</span><p>Dein Plan wird geladen …</p></div>;
   const today = dateKey(now);
   const time = now.toTimeString().slice(0, 5);
   const remaining = remainingToday(calendarData, now);
@@ -165,8 +228,8 @@ export default function PlannerApp({ initialPage = 'home' }: { initialPage?: Pag
               {data.preferences.showGrades && <GradeSummary data={data} open={() => changePage('grades')} />}
             </div>
           </>}
-          {page === 'schedule' && <div className="schedule-controls"><select aria-label="Plan auswählen" value={scope} onChange={e => { setScope(e.target.value); setDetail(null); }}><option value="personal">Mein eigener Plan</option>{classScope && !activeClass && <option value={scope}>Klasse nicht verfügbar</option>}{cloud.classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select><span className="scope-role">{activeClass ? activeClass.role === 'editor' ? 'Editor' : 'Zuschauer' : 'Privat'}</span>{activeClass?.role === 'viewer' && <small className="scope-help">Wochenlektionen sind schreibgeschützt. Prüfungen und Ausfälle kannst du ergänzen.</small>}{activeClass && <button onClick={() => add(selectedDate || today, 'exam')}>Klassenprüfung hinzufügen</button>}<button aria-label="Stundenplan verwalten" aria-haspopup="dialog" onClick={() => setPlanMenu(true)}><Icon name="menu" /><span>Verwalten</span></button></div>}
-          {(page === 'calendar' || page === 'schedule') && <CalendarView selected={selectedDate || today} setSelected={setSelectedDate} mode={page === 'schedule' ? scheduleMode : calendarMode} setView={mode => page === 'schedule' ? setScheduleMode(mode === 'day' ? 'day' : 'week') : setCalendarMode(mode)} data={page === 'calendar' ? calendarData : data} canEdit={canEdit} now={now} timetable={page === 'schedule'} open={openEntry} add={(date,kind) => { if (page === 'calendar') {setSelectedDate(date); setEntryMenu(true);} else add(date,kind); }} />}
+          {page === 'schedule' && <div className="schedule-controls"><select aria-label="Plan auswählen" value={scope} onChange={e => { setScope(e.target.value); setDetail(null); }}><option value="personal">Mein eigener Plan</option>{classScope && !activeClass && <option value={scope}>{cloud.classesReady ? 'Klasse nicht verfügbar' : 'Klassenplan wird geladen …'}</option>}{cloud.classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select><span className="scope-role">{activeClass ? activeClass.role === 'editor' ? 'Editor' : 'Zuschauer' : classScope ? 'Klassenplan wird geladen …' : 'Privat'}</span>{activeClass?.role === 'viewer' && <small className="scope-help">Wochenlektionen sind schreibgeschützt. Prüfungen und Ausfälle kannst du ergänzen.</small>}{activeClass && <button onClick={() => add(selectedDate || today, 'exam')}>Klassenprüfung hinzufügen</button>}<button aria-label="Stundenplan verwalten" aria-haspopup="dialog" onClick={() => setPlanMenu(true)}><Icon name="menu" /><span>Verwalten</span></button></div>}
+          {(page === 'calendar' || (page === 'schedule' && (!classScope || activeClass))) && <CalendarView selected={selectedDate || today} setSelected={setSelectedDate} mode={page === 'schedule' ? scheduleMode : calendarMode} setView={mode => page === 'schedule' ? setScheduleMode(mode === 'day' ? 'day' : 'week') : setCalendarMode(mode)} data={page === 'calendar' ? calendarData : data} canEdit={canEdit} now={now} timetable={page === 'schedule'} open={openEntry} add={(date,kind) => { if (page === 'calendar') {setSelectedDate(date); setEntryMenu(true);} else add(date,kind); }} />}
           {page === 'account' && <ClassSettings cloud={cloud} openClass={id => { setScope(id); changePage('schedule'); }} />}
           {page === 'settings' && <Settings data={data} save={persist} theme={theme} setTheme={setTheme} storageError={error} />}
           {page === 'grades' && <Grades data={data} save={persist} storageError={error} />}
@@ -177,11 +240,12 @@ export default function PlannerApp({ initialPage = 'home' }: { initialPage?: Pag
     {notice && <div className="toast" role="status"><Icon name="check" size={16} />{notice}</div>}
     {planMenu && !editor && <Modal title="Stundenplan verwalten" close={() => setPlanMenu(false)}><div className="entry-form"><button onClick={() => changePage('account')}>Konto & Klassen</button>{canEdit && <PlanningExceptions data={data} save={persistPlan} error={error} add={() => { setPlanMenu(false); setEditor({ kind: 'event', date: today, weekday: (parseDate(today).getDay() + 6) % 7 + 1, timetable: true }); }} />}<button onClick={() => changePage('settings')}>Darstellung & Sichtbarkeit</button><p className="hint">Zimmerwechsel und einzelne Ausfälle findest du direkt beim Öffnen einer Lektion.</p></div></Modal>}
     {entryMenu && <Modal title="Eintrag hinzufügen" close={() => setEntryMenu(false)}><p>{readableDate(selectedDate || today)}</p><div className="button-row">{(['exam','event'] as const).map(kind => <button key={kind} onClick={() => { setEntryMenu(false); add(selectedDate || today, kind); }}>{kind === 'exam' ? 'Prüfung' : 'Privater Termin'}</button>)}</div></Modal>}
-    {editor && editorPlan && <Editor key={editorScope} request={editor} data={editorPlan} allowNewCategory={editorScope === 'personal' || editorClass?.role === 'editor'} onSave={saveEditor} storageError={error} close={() => { drafts.current.delete(draftKey(editor,editorScope)); setEditor(null); }} keepDraft={draft => { drafts.current.set(draftKey(editor,editorScope),draft); setEditor(null); setNotice('Entwurf für diesen Einstieg behalten'); }}
+    {editor && editorPlan && <Editor key={editorScope} request={editor} data={editorPlan} allowNewCategory={editorScope === 'personal' || editorClass?.role === 'editor'} onSave={saveEditor} storageError={error} remember={remember} close={() => finishDraft(true)} keepDraft={draft => { remember(draft); finishDraft(false); setNotice('Entwurf für diesen Einstieg behalten'); }}
       planLabel={editorClass?.name || 'Privat'} planOptions={page === 'calendar' && editor.kind === 'exam' && !editor.existing ? cloud.classes : undefined}
-      planId={editorScope} changePlan={(target,draft) => { drafts.current.delete(draftKey(editor,editorScope)); setEditor({...editor, draft, lessonId:undefined},target); }}
+      planId={editorScope} changePlan={(target,draft) => { finishDraft(true); setEditor({...editor, draft, lessonId:undefined},target); }}
       showExam={entry => { setEditor(null); setScope(editorScope); setSelectedDate(entry.date); if (editorScope !== 'personal') setPage('schedule'); setDetail(entry); }} />}
-    {editor && !editorPlan && <Modal title="Klassenplan nicht verfügbar" close={() => setEditor(null)}><p>Der Zugriff auf diesen Klassenplan hat sich geändert.</p></Modal>}
+    {editor && !editorPlan && !cloud.classesReady && <p role="status">Klassenplan wird geladen …</p>}
+    {editor && !editorPlan && cloud.classesReady && <Modal title="Klassenplan nicht verfügbar" close={() => setEditor(null)}><p>Der Zugriff auf diesen Klassenplan hat sich geändert.</p></Modal>}
     {selectedDetail && !editor && !special && <Modal title={selectedDetail.kind === 'lesson' ? 'Lektion' : selectedDetail.kind === 'exam' ? 'Prüfung' : 'Termin'} close={() => setDetail(null)}>
       <div className="detail-banner" style={categoryStyle(data.categories.find(c => c.id === selectedDetail.categoryId))}><span className="category-name">{data.categories.find(c => c.id === selectedDetail.categoryId)?.name}</span><h3>{entryHeading(selectedDetail, data)}</h3>{examTheme(selectedDetail, data) && <p>{examTheme(selectedDetail, data)}</p>}{selectedDetail.cancelled && <span className="small-tag">Ausgefallen</span>}</div>
       <dl className="detail-list"><div><dt><Icon name="calendar" />Datum</dt><dd>{readableDate(selectedDetail.date)}</dd></div><div><dt><Icon name="clock" />Zeit</dt><dd>{selectedDetail.start}–{selectedDetail.end}</dd></div>{selectedDetail.teacher && <div><dt><Icon name="user" />Lehrperson</dt><dd>{selectedDetail.teacher}</dd></div>}{selectedDetail.room && <div><dt><Icon name="pin" />Ort</dt><dd>{selectedDetail.room}</dd></div>}</dl>

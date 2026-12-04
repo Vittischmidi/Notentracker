@@ -6,7 +6,7 @@ for(const width of [360,390,1366]) test('Prüfungsentwurf mit Escape bewahren '+
   const dialog=page.getByRole('dialog');
   await dialog.getByLabel('Thema (optional)').fill('Geometrie');
   await dialog.getByLabel('Datum',{exact:true}).fill('2026-12-07');
-  await dialog.getByLabel('Beginn').selectOption('11:05');
+  await dialog.getByLabel('Beginn').fill('11:05');
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await page.getByRole('button',{name:'Prüfung hinzufügen',exact:true}).click();
@@ -36,4 +36,36 @@ test('Wochenagenda öffnet den Tag, Kalender behält Monat und Datum nach Reload
   await expect(page.locator('.month-day[aria-pressed=true]')).toHaveText(/3/);
   await go('Stundenplan');
   await expect(page.getByRole('button',{name:'Tag',exact:true})).toHaveAttribute('aria-pressed','true');
+});
+
+for (const width of [360,1366]) test('Reload, freie Endzeit und Verwerfen '+width, async ({page}) => {
+  await page.setViewportSize({width,height:844});
+  await page.goto('/');
+  const add=page.getByRole('button',{name:'Prüfung hinzufügen',exact:true});
+  await add.click();
+  const dialog=page.getByRole('dialog');
+  await dialog.getByLabel('Thema (optional)').fill('Entwurf vor Reload');
+  await dialog.getByLabel('Beginn').fill('10:00');
+  await dialog.getByLabel('Ende').fill('11:10');
+  await dialog.getByLabel('Beginn').fill('10:05');
+  await expect(dialog.getByLabel('Ende')).toHaveValue('11:10');
+  await dialog.getByText('Mehr',{exact:true}).click();
+  await dialog.getByLabel('Notizen').fill('Nur im Entwurf');
+  await page.reload();
+  await expect(dialog.getByLabel('Thema (optional)')).toHaveValue('Entwurf vor Reload');
+  await expect(dialog.getByLabel('Ende')).toHaveValue('11:10');
+  await dialog.getByText('Mehr',{exact:true}).click();
+  await expect(dialog.getByLabel('Notizen')).toHaveValue('Nur im Entwurf');
+  await dialog.getByLabel('Dauer').selectOption('30');
+  await dialog.getByLabel('Beginn').fill('11:00');
+  await expect(dialog.getByLabel('Ende')).toHaveValue('11:30');
+  await dialog.getByLabel('Beginn').fill('23:55');
+  await expect(dialog.getByLabel('Ende')).toHaveValue('');
+  await dialog.getByLabel('Beginn').fill('10:03');
+  expect(await dialog.getByLabel('Beginn').evaluate((e:HTMLInputElement)=>e.validity.stepMismatch)).toBe(true);
+  await dialog.getByRole('button',{name:'Entwurf verwerfen'}).click();
+  await page.reload();
+  await expect(dialog).toHaveCount(0);
+  await add.click();
+  await expect(dialog.getByLabel('Thema (optional)')).toHaveValue('');
 });

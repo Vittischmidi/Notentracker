@@ -82,7 +82,7 @@ test('Kalender übernimmt den Samstag bei Kopf- und Tagesaktionen in allen Ansic
       if (await dialog.getByRole('button',{name:'Prüfung',exact:true}).count()) await dialog.getByRole('button',{name:'Prüfung',exact:true}).click();
       await expect(dialog.getByLabel('Datum',{exact:true})).toHaveValue('2026-12-05');
       await expect(dialog.getByLabel('Mit Lektion verknüpfen')).toHaveValue('');
-      await dialog.getByRole('button',{name:'Abbrechen'}).click();
+      await dialog.getByRole('button',{name:'Entwurf verwerfen'}).click();
     }
   }
   await page.locator('.top-add').click();

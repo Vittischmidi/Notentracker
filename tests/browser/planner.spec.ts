@@ -16,7 +16,7 @@ test('mobile lesson, dated cancellation, exam editing and persistence', async ({
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Thema (optional)').fill('Mathematik Bruchrechnen');
   await dialog.getByLabel('Wochentag').selectOption('2');
-  await dialog.getByLabel('Beginn').selectOption('10:00');
+  await dialog.getByLabel('Beginn').fill('10:00');
   await dialog.getByLabel('Lehrperson').fill('Frau Muster');
   await dialog.getByLabel('Zimmer oder Ort').fill('B204');
   await dialog.getByLabel('Notizen').fill('Buch und Taschenrechner mitnehmen.');
@@ -40,8 +40,8 @@ test('mobile lesson, dated cancellation, exam editing and persistence', async ({
   await page.getByRole('button', { name: 'Eintrag hinzufügen', exact: true }).click();
   await page.getByRole('button',{name:'Prüfung',exact:true}).click();
   await dialog.getByLabel('Thema (optional)').fill('Bruchrechnen Test');
-  await dialog.getByLabel('Beginn').selectOption('11:00');
-  await dialog.getByLabel('Ende', { exact: true }).selectOption('11:45');
+  await dialog.getByLabel('Beginn').fill('11:00');
+  await dialog.getByLabel('Ende', { exact: true }).fill('11:45');
   await dialog.getByRole('button', { name: 'Prüfung speichern', exact: true }).click();
   await page.locator('.month-agenda').getByRole('button', { name: /Bruchrechnen Test/ }).click();
   await dialog.getByRole('button', { name: 'Bearbeiten', exact: true }).click();

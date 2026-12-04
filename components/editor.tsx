@@ -1,14 +1,15 @@
 'use client';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Modal } from './ui';
 import { moveDate, weekStart, occursOn, clock, minutes, palette, dateKey, parseDate, weekdays, lessonFields, updateLesson, type Appointment, type Lesson, type Occurrence, type PlannerData } from '../lib/planner';
 export type ExamDraft = {
   id: string; plan: string; title: string; notes: string; date: string; start: string; end: string;
-  teacher: string; room: string; lessonId: string; categoryId: string; categoryName: string; baseline?: string;
+  teacher: string; room: string; lessonId: string; categoryId: string; categoryName: string; baseline?: string; duration?: number | null;
 };
 export type EditorRequest = { draft?: ExamDraft; kind: 'lesson' | 'exam' | 'event'; date: string; weekday: number; existing?: Occurrence; copy?: Occurrence; lessonId?: string; timetable?: boolean };
-export function Editor({ request, data, onSave, close, storageError, allowNewCategory = true, planLabel, planOptions, planId, changePlan, keepDraft, showExam }: {
+export function Editor({ request, data, onSave, close, storageError, allowNewCategory = true, planLabel, planOptions, planId, changePlan, keepDraft, remember, showExam }: {
   planLabel: string; planId: string; planOptions?: {id:string; name:string}[];
+  remember: (draft:ExamDraft) => void;
   changePlan: (id:string,draft:ExamDraft) => void; keepDraft: (draft:ExamDraft) => void; showExam: (entry: Occurrence) => void;
   request: EditorRequest; data: PlannerData; onSave: (next: PlannerData) => boolean | Promise<boolean>; close: () => void; storageError: string; allowNewCategory?: boolean;
 }) {
@@ -54,6 +55,7 @@ export function Editor({ request, data, onSave, close, storageError, allowNewCat
   }
   const [start, setStart] = useState(draft?.start ?? (source?.start || preset?.start || '08:00'));
   const [end, setEnd] = useState(draft?.end ?? (source?.end || preset?.end || '08:45'));
+  const [duration, setDuration] = useState<number | null>(draft ? draft.duration ?? null : source ? null : 45);
   const unit = data.preferences.lessonMinutes;
   const originalUnits = source ? (minutes(source.end) - minutes(source.start)) / unit : 1;
   const [count, setCount] = useState(Number.isInteger(originalUnits) && originalUnits >= 1 && originalUnits <= 8 ? String(originalUnits) : 'custom');
@@ -64,8 +66,11 @@ export function Editor({ request, data, onSave, close, storageError, allowNewCat
   const [error, setError] = useState('');
   const [deleting, setDeleting] = useState(false);
   function snapshot(): ExamDraft {
-    return { id:entryId, plan:planId, title, notes, date, start, end, room, teacher, lessonId, categoryId, categoryName, baseline:initialRecord };
+    return { id:entryId, plan:planId, title, notes, date, start, end, room, teacher, lessonId, categoryId, categoryName, duration, baseline:initialRecord };
   }
+  useEffect(() => {
+    if (kind === 'exam') remember(snapshot());
+  }, [kind, planId, entryId, title, notes, date, start, end, duration, room, teacher, lessonId, categoryId, categoryName]);
   function dismiss() {
     if (saving.current) return;
     if (kind === 'exam') keepDraft(snapshot());
@@ -139,11 +144,11 @@ export function Editor({ request, data, onSave, close, storageError, allowNewCat
       {kind === 'lesson' && data.semesters.length > 0 && <label>Semester<select value={semesterId} onChange={e => setSemesterId(e.target.value)}><option value="">Ohne zeitliche Begrenzung</option>{data.semesters.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select></label>}
       {kind === 'lesson' && <label>Wochentag<select value={weekday} onChange={e => setWeekday(Number(e.target.value))}>{weekdays.slice(0, 5).map((name, i) => <option value={i + 1} key={name}>{name}</option>)}</select></label>}
       {!linkedLesson && <>
-      <div className="form-pair"><TimeSelect label="Beginn" value={start} onChange={value => { setStart(value); if (kind !== 'lesson' && minutes(value) + 45 < 1440) setEnd(clock(minutes(value) + 45)); }} />
-        {kind === 'lesson' ? <label>Anzahl Lektionen<select value={count} onChange={e => setCount(e.target.value)}>{Array.from({ length: 8 }, (_, i) => <option key={i} value={i + 1}>{i + 1} · {(i + 1) * unit} Minuten</option>)}<option value="custom">Eigene Dauer</option></select></label> : <TimeSelect label="Ende" value={end} onChange={setEnd} />}</div>
-      {kind !== 'lesson' && <label>Dauer<select value={[15,30,45,60,90].includes(minutes(end)-minutes(start)) ? minutes(end)-minutes(start) : ''} onChange={e => { if (e.target.value) setEnd(clock(minutes(start)+Number(e.target.value))); }}>
+      <div className="form-pair"><TimeSelect label="Beginn" legacy={source?.start} value={start} onChange={value => { setStart(value); if (kind !== 'lesson' && value && duration !== null) setEnd(minutes(value) + duration < 1440 ? clock(minutes(value) + duration) : ''); }} />
+        {kind === 'lesson' ? <label>Anzahl Lektionen<select value={count} onChange={e => setCount(e.target.value)}>{Array.from({ length: 8 }, (_, i) => <option key={i} value={i + 1}>{i + 1} · {(i + 1) * unit} Minuten</option>)}<option value="custom">Eigene Dauer</option></select></label> : <TimeSelect label="Ende" legacy={source?.end} value={end} onChange={v => { setDuration(null); setEnd(v); }} />}</div>
+      {kind !== 'lesson' && <label>Dauer<select value={duration ?? ''} onChange={e => { const n = Number(e.target.value); setDuration(n || null); if (n) setEnd(clock(minutes(start)+n)); }}>
         <option value="">Eigene Zeit</option>{[15,30,45,60,90].map(n => <option key={n} value={n} disabled={minutes(start)+n>=1440}>{n} Minuten</option>)}</select></label>}
-      {kind === 'lesson' && (count === 'custom' ? <TimeSelect label="Ende" value={end} onChange={setEnd} /> : <p className="duration-preview">{start} bis <strong>{finish}</strong> · {Number(count) * unit} Minuten</p>)}
+      {kind === 'lesson' && (count === 'custom' ? <TimeSelect label="Ende" legacy={source?.end} value={end} onChange={v => { setDuration(null); setEnd(v); }} /> : <p className="duration-preview">{start} bis <strong>{finish}</strong> · {Number(count) * unit} Minuten</p>)}
       {kind === 'lesson' && <div className="form-pair"><label>Lehrperson<input maxLength={80} value={teacher} onChange={e => setTeacher(e.target.value)} placeholder="Optional" /></label><label>Zimmer oder Ort<input maxLength={80} value={room} onChange={e => setRoom(e.target.value)} placeholder="z. B. B204" /></label></div>}
       </>}
       {kind === 'lesson' && original && data.appointments.some(a => a.lessonId === original.id) && <p className="hint">Verknüpfte Prüfungen übernehmen Änderungen an Zeit, Fach, Lehrperson und Zimmer. Beim Wechsel des Wochentags oder Löschen bleiben die Prüfungen als eigene Einträge am bisherigen Datum erhalten.</p>}
@@ -153,13 +158,10 @@ export function Editor({ request, data, onSave, close, storageError, allowNewCat
       {error && !storageError && <p role="alert" className="error">{error}</p>}
       {storageError && <p role="alert" className="error">{storageError}</p>}
       {deleting && <div className="warning"><p>{kind === 'lesson' ? 'Diese Lektion aus dem gesamten Wochenplan löschen?' : 'Diesen Termin löschen?'}</p><button type="button" className="danger" onClick={remove}>Endgültig löschen</button><button type="button" onClick={() => setDeleting(false)}>Behalten</button></div>}
-      <footer className="form-actions">{original && <button type="button" className="text-danger" onClick={() => setDeleting(true)}>Löschen</button>}<button type="button" disabled={busy} onClick={close}>Abbrechen</button><button className="primary" type="submit" disabled={busy}>{kind === 'exam' ? 'Prüfung speichern' : 'Speichern'}</button></footer>
+      <footer className="form-actions">{original && <button type="button" className="text-danger" onClick={() => setDeleting(true)}>Löschen</button>}<button type="button" disabled={busy} onClick={close}>{kind === 'exam' ? 'Entwurf verwerfen' : 'Abbrechen'}</button><button className="primary" type="submit" disabled={busy}>{kind === 'exam' ? 'Prüfung speichern' : 'Speichern'}</button></footer>
     </form>
   </Modal>;
 }
-function TimeSelect({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return <label>{label}<select aria-label={label} value={value} onChange={e => onChange(e.target.value)}>
-    {minutes(value) % 5 !== 0 && <option value={value}>{value} (bestehend)</option>}
-    {Array.from({ length: 288 }, (_, i) => clock(i * 5)).map(time => <option key={time} value={time}>{time}</option>)}
-  </select></label>;
+function TimeSelect({ label, value, legacy, onChange }: { legacy?: string; label: string; value: string; onChange: (value: string) => void }) {
+  return <label>{label}<input type="time" min="00:00" max="23:59" required step={legacy === value && minutes(value) % 5 !== 0 ? 60 : 300} value={value} onChange={e => onChange(e.target.value)} /></label>;
 }

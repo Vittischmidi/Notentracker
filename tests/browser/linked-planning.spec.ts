@@ -57,7 +57,7 @@ test('exam date changes clear the link and short lessons have proportional heigh
   await dialog.getByLabel('Datum', { exact: true }).fill('2026-12-02');
   await expect(dialog.getByLabel('Mit Lektion verknüpfen')).toHaveValue('');
   await expect(dialog.getByLabel('Beginn')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Entwurf verwerfen', exact: true }).click();
   await go(page, 'Stundenplan');
   const boxes = await page.locator('.proportional-lesson').evaluateAll(elements => elements.map(e => e.getBoundingClientRect().height));
   expect(boxes).toHaveLength(3);

@@ -89,7 +89,7 @@ test('Class viewer switches scope and cannot edit structure; personal data never
   await page.getByRole('button',{name:'Schliessen',exact:true}).click();
   await page.getByRole('button',{name:'Klassenprüfung hinzufügen'}).click();
   await expect(page.getByLabel('Fach oder Kategorie').locator('option[value="other"]')).toHaveCount(0);
-  await page.getByRole('button',{name:'Abbrechen',exact:true}).click();
+  await page.getByRole('button',{name:'Entwurf verwerfen',exact:true}).click();
   await page.getByLabel('Plan auswählen').selectOption('personal');
   await expect(page.getByRole('button',{name:'Lektion hinzufügen',exact:true}).first()).toBeVisible();
   await go(page,'Kalender'); await expect(page.locator('.month-agenda')).toContainText('Privat');
@@ -117,7 +117,7 @@ test('Kalender und Stundenplan verwenden dieselbe Klassenlektion und dasselbe Sp
   const writes: typeof shared[] = [];
   await page.route('https://accounts.example.invalid/**',async route => {
     const url=route.request().url();
-    if (url.includes('planner_classes')) return route.fulfill({json:[{id:'group',name:'Testklasse',owner_id:'owner',revision:1,plan:shared}]});
+    if (url.includes('planner_classes')) return route.fulfill({json:[{id:'group',name:'Testklasse',owner_id:'owner',revision:1+writes.length,plan:writes.at(-1) || shared}]});
     if (url.includes('planner_members')) return route.fulfill({json:[{class_id:'group',role:'viewer'}]});
     const body=route.request().postDataJSON();
     expect(body.cid).toBe('group');
@@ -142,6 +142,8 @@ test('Kalender und Stundenplan verwenden dieselbe Klassenlektion und dasselbe Sp
   await expect(links).not.toContainText('Klassenlektion');
   await page.getByLabel('Datum',{exact:true}).fill('2026-12-01');
   await links.selectOption('same-id');
+  await page.getByRole('dialog').getByText('Mehr',{exact:true}).click();
+  await page.getByLabel('Notizen').fill('Kapitel drei');
   await page.getByRole('button',{name:'Prüfung speichern'}).click();
   expect(writes[0].appointments[0]).toMatchObject({lessonId:'same-id',room:'K201',date:'2026-12-01'});
   expect(JSON.stringify(writes)).not.toContain('Privatzimmer');
@@ -158,6 +160,12 @@ test('Kalender und Stundenplan verwenden dieselbe Klassenlektion und dasselbe Sp
   await week.getByRole('button',{name:'Tagesansicht 1. Dezember 2026'}).click();
   await page.locator('.proportional-lesson').click();
   await expect(page.getByRole('dialog',{name:'Prüfung',exact:true})).toContainText('K201');
+  await expect(page.getByRole('dialog')).toContainText('Kapitel drei');
+  await page.reload();
+  await expect(page.getByLabel('Plan auswählen')).toHaveValue('group');
+  await expect(page.locator('.proportional-lesson')).toHaveCount(1);
+  await page.locator('.proportional-lesson').click();
+  await expect(page.getByRole('dialog')).toContainText('Kapitel drei');
   expect(writes).toHaveLength(1);
 });
 
@@ -190,7 +198,7 @@ for (const failure of ['offline', 'lost acknowledgement', 'conflict']) {
     await page.getByRole('button',{name:'Prüfung',exact:true}).click();
     const dialog=page.getByRole('dialog');
     await dialog.getByLabel('Thema (optional)').fill('Geometrie');
-    await dialog.getByLabel('Beginn').selectOption('11:05');
+    await dialog.getByLabel('Beginn').fill('11:05');
     await dialog.getByLabel('Prüfung eintragen in').selectOption('group');
     await expect(dialog.getByLabel('Beginn')).toHaveValue('11:05');
     const save=dialog.getByRole('button',{name:'Prüfung speichern'});
@@ -203,3 +211,45 @@ for (const failure of ['offline', 'lost acknowledgement', 'conflict']) {
     expect(new Set(ids).size).toBe(1);
   });
 }
+
+for (const width of [360,1366]) test('Klassenwahl und Entwurf nach Reload bleiben kontogebunden '+width, async ({page}) => {
+  await page.setViewportSize({width,height:844});
+  const openSchedule = () => page.getByRole('navigation',{name:width>700 ? 'Hauptnavigation' : 'Mobile Navigation',exact:true}).getByRole('button',{name:'Stundenplan',exact:true}).click();
+  const sessionKey='notentracker.auth.session';
+  const shared=initialData();
+  let member=true, writes=0;
+  await page.route('https://accounts.example.invalid/**', async route => {
+    if (route.request().method()==='POST') writes++;
+    const classes=route.request().url().includes('planner_classes');
+    return route.fulfill({json:member ? (classes
+      ? [{id:'group',name:'Testklasse',owner_id:'owner',revision:2,plan:shared}]
+      : [{class_id:'group',role:'viewer'}]) : []});
+  });
+  await page.goto('/');
+  async function signInAs(id:string) {
+    await page.evaluate(({id,sessionKey})=>sessionStorage.setItem(sessionKey,JSON.stringify({
+      access_token:'fixture',expires_at:9999999999,user:{id,email:id+'@example.invalid'}
+    })),{id,sessionKey});
+    await page.reload();
+  }
+  await signInAs('first'); await openSchedule();
+  const plan=page.getByLabel('Plan auswählen');
+  await plan.selectOption('group');
+  await page.reload();
+  await expect(plan).toHaveValue('group');
+  await page.getByRole('button',{name:'Klassenprüfung hinzufügen'}).click();
+  await page.getByLabel('Thema (optional)').fill('Nur Konto eins');
+  await page.reload();
+  await expect(page.getByLabel('Thema (optional)')).toHaveValue('Nur Konto eins');
+  expect(writes).toBe(0);
+  await signInAs('second');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await openSchedule(); await expect(plan).toHaveValue('personal');
+  await signInAs('first');
+  await page.getByRole('button',{name:'Entwurf verwerfen'}).click();
+  member=false;
+  await page.reload(); await openSchedule();
+  await expect(plan).toHaveValue('personal');
+  await expect(page.getByRole('status')).toContainText('frühere Klasse');
+  expect(writes).toBe(0);
+});

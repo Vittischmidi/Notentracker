@@ -10,10 +10,10 @@ test('quick lessons use five minute times, automatic duration and category colou
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Fach oder Kategorie').selectOption('other');
   await dialog.getByLabel('Neues Fach').fill('Geschichte');
-  await dialog.getByLabel('Beginn').selectOption('07:35');
+  await dialog.getByLabel('Beginn').fill('07:35');
   await dialog.getByLabel('Anzahl Lektionen').selectOption('2');
   await expect(dialog.locator('.duration-preview')).toContainText('09:05');
-  await expect(dialog.getByLabel('Beginn').locator('option')).toHaveCount(288);
+  await expect(dialog.getByLabel('Beginn')).toHaveAttribute('step','300');
   await dialog.getByLabel('Zimmer oder Ort').fill('204');
   await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Geschichte, 07:35 bis 09:05', exact: true })).toBeVisible();
