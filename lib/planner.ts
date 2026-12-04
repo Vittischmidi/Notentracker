@@ -91,11 +91,38 @@ export function semestersOn(semesters: Semester[], date: string): Semester[] {
   return semesters.filter(s => s.start <= date && date <= s.end);
 }
 
-export function addSemester(data: PlannerData, semester: Semester, copyFrom = ''): PlannerData {
+function checkSemesterRange(others: Semester[], semester: Semester) {
   if (!semester.title.trim() || !validDate(semester.start) || !validDate(semester.end) || semester.start > semester.end)
     throw new Error('Bitte gib eine Bezeichnung und einen gültigen Zeitraum ein.');
-  const overlap = data.semesters.find(s => s.start <= semester.end && semester.start <= s.end);
+  const overlap = others.find(s => s.start <= semester.end && semester.start <= s.end);
   if (overlap) throw new Error('Dieser Zeitraum überschneidet sich mit «' + overlap.title + '».');
+}
+
+export function semesterImpact(data: PlannerData, previous: Semester, next: Semester) {
+  const lessons = data.lessons.filter(l => l.semesterId === previous.id);
+  const ids = new Set(lessons.map(l => l.id));
+  const exams = data.appointments.filter(a => a.kind === 'exam' && a.lessonId && ids.has(a.lessonId));
+  const excluded = (date: string) => previous.start <= date && date <= previous.end && (date < next.start || date > next.end);
+  const protectedDates = [...new Set([
+    ...exams.filter(a => excluded(a.date)).map(a => 'Prüfung «' + a.title + '» am ' + a.date),
+    ...data.overrides.filter(o => ids.has(o.lessonId) && excluded(o.date)).map(o => 'Einzeländerung am ' + o.date),
+    ...data.cancellations.filter(c => ids.has(c.lessonId) && excluded(c.date)).map(c => 'Ausfall am ' + c.date),
+  ])];
+  return {lessons, exams, protectedDates};
+}
+
+export function correctSemester(data: PlannerData, previous: Semester, title: string, start: string, end: string): PlannerData {
+  const current = data.semesters.find(s => s.id === previous.id);
+  if (!current || current.title !== previous.title || current.start !== previous.start || current.end !== previous.end)
+    throw new Error('Dieses Semester wurde inzwischen geändert. Öffne die Korrektur erneut.');
+  const next = {...current, title:title.trim(), start, end};
+  checkSemesterRange(data.semesters.filter(s => s.id !== current.id), next);
+  if (semesterImpact(data,current,next).protectedDates.length) throw new Error('Wähle Grenzen, die alle bisher enthaltenen datierten Einträge einschliessen.');
+  return {...data, semesters:data.semesters.map(s => s.id === current.id ? next : s)};
+}
+
+export function addSemester(data: PlannerData, semester: Semester, copyFrom = ''): PlannerData {
+  checkSemesterRange(data.semesters,semester);
   if (copyFrom && !data.semesters.some(s => s.id === copyFrom && s.end < semester.start))
     throw new Error('Zum Kopieren muss das Quellsemester vor dem neuen Semester enden.');
   const copies = copyFrom ? data.lessons.filter(l => l.semesterId === copyFrom)

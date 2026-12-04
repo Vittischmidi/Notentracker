@@ -67,4 +67,18 @@ test('Semester eines Klassenplans mit zwei Passwortkonten',async({browser})=>{
   await expect(b.getByLabel('Semester am gewählten Datum')).toContainText('QA Winter');
   await expect(b.getByRole('button',{name:/QA Semesterlektion,/})).toHaveCount(1);
   await expect(b.locator('.scope-role')).toHaveText('Zuschauer');
+  await a.getByRole('button',{name:'Stundenplan verwalten'}).click();
+  await a.getByText('Ausnahmen & Schuljahr',{exact:true}).click();
+  await a.getByRole('button',{name:'QA Winter bearbeiten'}).click();
+  const correction=a.getByRole('dialog',{name:'Semester bearbeiten'});
+  await expect(correction).toContainText(room);
+  await expect(correction.getByLabel('Wirkung der Korrektur')).toContainText('QA Semesterlektion');
+  await correction.getByLabel('Bis einschliesslich').fill('2026-12-21');
+  await correction.getByRole('button',{name:'Speichern'}).click();
+  await expect(correction).toHaveCount(0);
+  await b.reload();
+  await b.getByRole('navigation',{name:'Mobile Navigation'}).getByRole('button',{name:'Stundenplan',exact:true}).click();
+  await expect(b.getByLabel('Semester am gewählten Datum')).toContainText('2026-12-21');
+  await b.getByRole('button',{name:'Stundenplan verwalten'}).click();
+  await expect(b.getByRole('button',{name:'QA Winter bearbeiten'})).toHaveCount(0);
 });

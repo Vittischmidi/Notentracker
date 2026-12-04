@@ -157,7 +157,7 @@ export function Editor({ request, data, onSave, close, storageError, allowNewCat
         </select></label>
         {semesterRequired && matchingSemesters.length !== 1 && <small id="semester-choice-hint">{matchingSemesters.length
           ? 'Mehrere gespeicherte Semester umfassen dieses Datum. Wähle das passende Semester.'
-          : 'Am gewählten Datum ist kein Semester aktiv. Wähle bewusst einen Zeitraum für die Wochenlektion.'}</small>}
+          : semesterId ? 'Diese Wochenlektion wird im Semester «' + data.semesters.find(s => s.id === semesterId)?.title + '» gespeichert.' : 'Am gewählten Datum ist kein Semester aktiv. Wähle bewusst einen Zeitraum für die Wochenlektion.'}</small>}
       </>}
       {kind === 'lesson' && <label>Wochentag<select value={weekday} onChange={e => setWeekday(Number(e.target.value))}>{weekdays.slice(0, 5).map((name, i) => <option value={i + 1} key={name}>{name}</option>)}</select></label>}
       {!linkedLesson && <>

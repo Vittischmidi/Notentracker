@@ -34,6 +34,8 @@ for (const width of [360,1366]) test('Folgesemester vorbereiten und Lücke erken
   await expect(lesson.getByRole('combobox',{name:'Semester',exact:true})).toHaveValue('');
   await lesson.getByRole('button',{name:'Speichern',exact:true}).click();
   await expect(lesson).toBeVisible();
+  await lesson.getByRole('combobox',{name:'Semester',exact:true}).selectOption({label:'Frühling · 2026-12-08 bis 2027-01-31'});
+  await expect(lesson).toContainText('Diese Wochenlektion wird im Semester «Frühling» gespeichert.');
   const saved=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)!),STORAGE_KEY);
   expect(saved.lessons).toHaveLength(2);
   expect(saved.lessons[0].semesterId).toBe('s1');
@@ -59,4 +61,41 @@ test('Alte Sicherung über Einstellungen importieren und verknüpfte Prüfung ö
   expect(saved.semesters).toEqual([]);
   expect(saved.lessons[0]).not.toHaveProperty('semesterId');
   expect(saved.appointments[0].lessonId).toBe(row.id);
+});
+
+for (const width of [360,1366]) test('Semester korrigieren mit geschützten Prüfungen '+width, async ({page})=>{
+  await page.setViewportSize({width,height:844});
+  const data=initialData();
+  data.semesters=[{id:'winter',title:'Winter',start:'2026-11-01',end:'2026-12-18'},
+    {id:'folge',title:'Folgeplan',start:'2027-01-01',end:'2027-02-28'}];
+  const lesson={id:'l',title:'Deutsch',weekday:2,start:'08:00',end:'08:45',categoryId:'subject-1',teacher:'',room:'',notes:''};
+  data.lessons=[{...lesson,semesterId:'winter'},{...lesson,id:'alt'},{...lesson,id:'kopie',semesterId:'folge'}];
+  data.appointments=[{...lesson,id:'p',lessonId:'l',kind:'exam',title:'Gedichtanalyse',date:'2026-12-08',notes:'Kapitel zwei'}];
+  data.overrides=[{...lesson,lessonId:'l',date:'2026-12-15',room:'B205'}];
+  await page.addInitScript(({data,key})=>{if(!localStorage.getItem(key)) localStorage.setItem(key,JSON.stringify(data));},{data,key:STORAGE_KEY});
+  await page.goto('/');
+  await page.getByRole('navigation',{name:width===360?'Mobile Navigation':'Hauptnavigation',exact:true}).getByRole('button',{name:'Stundenplan',exact:true}).click();
+  await page.getByRole('button',{name:'Stundenplan verwalten'}).click();
+  await page.getByText('Ausnahmen & Schuljahr',{exact:true}).click();
+  await page.getByRole('button',{name:'Winter bearbeiten'}).click();
+  const dialog=page.getByRole('dialog',{name:'Semester bearbeiten'});
+  await expect(dialog).toContainText('Mein eigener Plan');
+  await expect(dialog.getByLabel('Wirkung der Korrektur')).toContainText('Gedichtanalyse');
+  const end=dialog.getByLabel('Bis einschliesslich'), save=dialog.getByRole('button',{name:'Speichern'});
+  await end.fill('2026-12-07');
+  await expect(dialog.getByRole('alert')).toContainText('Gedichtanalyse');
+  await expect(save).toBeDisabled();
+  await end.fill('2026-12-14');
+  await expect(dialog.getByRole('alert')).toContainText('Einzeländerung am 2026-12-15');
+  await expect(save).toBeDisabled();
+  await end.fill('2027-01-01'); await save.click();
+  await expect(dialog.getByRole('alert')).toContainText('überschneidet');
+  await end.fill('2026-12-15'); await save.click();
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  const saved=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)!),STORAGE_KEY);
+  expect(saved.semesters).toEqual([{...data.semesters[0],end:'2026-12-15'},data.semesters[1]]);
+  expect(saved.lessons).toEqual(data.lessons);
+  expect(saved.appointments).toEqual(expect.arrayContaining([expect.objectContaining({id:'p',lessonId:'l',date:'2026-12-08',notes:'Kapitel zwei'})]));
+  expect(saved.overrides[0]).toMatchObject({lessonId:'l',date:'2026-12-15',room:'B205'});
 });
